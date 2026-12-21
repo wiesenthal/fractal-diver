@@ -4,6 +4,8 @@
 
 Pilot a rocket along the edge of the Mandelbrot set. Keep the boundary in sight, stay on your side and see how deep you can go. The fractal under your wings generates the soundtrack as you fly.
 
+[![Fractal Diver start screen with the Mandelbrot boundary in turquoise and orange](docs/fractal-diver.jpg)](https://fractaldiver.com/)
+
 ## How to play
 
 The shield gives you two seconds to choose a starting point. You can cross the boundary while the shield is up. A red ship means your hull overlaps the edge. When the countdown ends, the center of your ship determines which side you need to stay on.
@@ -70,6 +72,8 @@ With the local server running on port 8000, run `npm run test:browser` for Chrom
 For gameplay changes, include the browser, input method and steps to reproduce the behavior in your pull request. For rendering changes, include a screenshot and the viewport size.
 
 ## Hosting and rankings
+
+Vercel deploys pushes to `main` to [fractaldiver.com](https://fractaldiver.com/). The Vercel status on each [commit](https://github.com/wiesenthal/fractal-diver/commits/main/) links to its deployment.
 
 Vercel serves `public/` and runs [api/scores.js](api/scores.js) as a Node.js function. The frontend has no build step. For an independent deployment, connect a private Vercel Blob store and keep `BLOB_READ_WRITE_TOKEN` on the server. Set the API base in [leaderboard.js](public/leaderboard.js) and the allowed origins in [scores.js](api/scores.js) to match your own host. The optional `SCORES_EXTRA_ORIGIN` variable allows one additional trusted origin.
 
