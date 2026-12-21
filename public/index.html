@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030d1e">
+<title>Fractal Diver</title>
+<meta name="description" content="Start inside or outside the Mandelbrot set. Keep the edge in sight without crossing it. Share your deepest dives and watch the replays.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23051222'/%3E%3Cpath fill='%2374ffe0' d='M24 5L44 39 24 31 4 39Z'/%3E%3Cpath fill='%23051222' d='M24 20L29 34 19 34Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="home">
+<svg width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0V3ZM6 5H2.5v2A4.7 4.7 0 0 0 7 11.5M18 5h3.5v2a4.7 4.7 0 0 1-4.5 4.5M12 14v4m-4.5 3h9M9 20.5l.8-2.5h4.4l.8 2.5"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M15.7 8.8a4.8 4.8 0 0 1 0 6.4m3-9.5a9.4 9.4 0 0 1 0 12.6"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M4 15v5h5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-.9L21 11q1.6 1 0 2L8 20.9q-2 1.1-2-.9Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 .75 6M4 4v6h6" stroke-width="2.5"/></symbol>
+<symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+<symbol id="finger" viewBox="0 0 24 24"><path d="M9 13V4a1.7 1.7 0 0 1 3.4 0v7-2a1.7 1.7 0 0 1 3.4 0v2a1.7 1.7 0 0 1 3.4 0v1a1.5 1.5 0 0 1 3 0v3a8 8 0 0 1-8 7H13c-3 0-4.5-1-6-3L3 13a1.9 1.9 0 0 1 2.6-2.5L9 14Z"/></symbol>
+<symbol id="speed" viewBox="0 0 24 24"><path d="M4 17 12 5M11 17l8-12" stroke-width="4" stroke-linecap="butt"/></symbol>
+<symbol id="aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" transform="rotate(25,12,12)"/><path d="M8 17l2.8 1.3"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M12 14V2m-4 4 4-4 4 4M7 9H5a1 1 0 0 0-1 1v10c0 1 1 1 1 1h14a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1h-2"/></symbol>
+</svg>
+<main id="game" aria-label="Fractal Diver">
+  <canvas id="set" aria-hidden="true"></canvas>
+  <div id="shade"></div>
+  <canvas id="flight" aria-label="Fly through the shield to pick a side. Stay on that side and keep the edge in sight."></canvas>
+  <div id="flash"></div>
+  <div id="depthHud" class="hud">
+    <div class="label" id="measure">Depth</div>
+    <div class="number"><span id="depth">0</span><span class="unit">m</span></div>
+  </div>
+  <button id="bestHud" class="hud" aria-label="Leaderboard">
+    <svg class="ico"><use href="#trophy"/></svg>
+    <span><span class="label">Leaderboard</span><span class="number">Best <span id="best">0</span><span class="unit">m</span></span></span>
+  </button>
+  <nav id="toolbar" aria-label="Game controls">
+    <button class="round" id="exit" hidden aria-label="Back to explorer"><svg class="ico"><use href="#close"/></svg></button>
+    <button class="round" id="zero" hidden aria-label="Recenter tilt"><svg class="ico"><use href="#aim"/></svg></button>
+    <button class="round" id="audio" aria-label="Sound off" title="Music (M)"><svg class="ico"><use href="#muted"/></svg></button>
+    <button class="round" id="full" aria-label="Enter full screen" title="Full screen (F)"><svg class="ico"><use href="#expand"/></svg></button>
+    <button class="round" id="pauseBtn" title="Pause (Esc)" aria-label="Pause"><svg class="ico"><use href="#pause"/></svg></button>
+    <span id="mouseHelp"><kbd>Esc</kbd> Pause</span>
+  </nav>
+  <section id="home" aria-label="Start game">
+    <div class="intro">
+      <h1 aria-label="Fractal Diver">
+        <svg viewBox="0 0 732 231" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fractal Diver">
+          <defs>
+            <linearGradient id="ice" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e6f6ff"/></linearGradient>
+            <linearGradient id="aqua" x2="0" y2="1"><stop stop-color="#89ffe3"/><stop offset=".6" stop-color="#48fada"/><stop offset="1" stop-color="#1bdbcb"/></linearGradient>
+          </defs>
+          <g transform="translate(48 3) skewX(-12)" fill-rule="evenodd">
+            <g fill="url(#ice)">
+              <path d="M0 0H82V21H26V40H73V61H26V98H0Z"/>
+              <path transform="translate(90 0)" d="M0 98V0H69Q88 0 88 19V43Q88 58 70 61L92 98H62L41 63H26V98ZM26 20V44H56Q62 44 62 38V26Q62 20 56 20Z"/>
+              <path transform="translate(189 0)" d="M0 98 37 0H72L109 98H81L75 80H33L27 98ZM40 60H68L54 20Z"/>
+              <path transform="translate(304 0)" d="M23 0H72Q91 0 91 20V34H65V26Q65 21 59 21H32Q26 21 26 27V71Q26 77 32 77H59Q65 77 65 72V64H91V78Q91 98 72 98H23Q0 98 0 76V22Q0 0 23 0Z"/>
+              <path transform="translate(403 0)" d="M0 0H92V22H59V98H33V22H0Z"/>
+              <path transform="translate(477 0)" d="M0 98 37 0H72L109 98H81L75 80H33L27 98ZM40 60H68L54 20Z"/>
+              <path transform="translate(592 0)" d="M0 0H26V76H85V98H0Z"/>
+            </g>
+            <g transform="translate(0 111) scale(1.345 1.17)" fill="url(#aqua)">
+              <path d="M0 0H65Q93 0 93 27V71Q93 98 65 98H0ZM26 21V77H58Q67 77 67 68V30Q67 21 58 21Z"/>
+              <path d="M104 0H131V98H104Z"/>
+              <path d="M139 0H168L194 75L219 0H248L211 98H176Z"/>
+              <path transform="translate(256 0)" d="M0 0H82V21H26V38H75V59H26V77H83V98H0Z"/>
+              <path transform="translate(350 0)" d="M0 98V0H69Q88 0 88 19V43Q88 58 70 61L92 98H62L41 63H26V98ZM26 20V44H56Q62 44 62 38V26Q62 20 56 20Z"/>
+              <path d="M454 98 470 0H486L470 98Z" opacity=".95"/>
+              <path d="M479 98 495 0H503L487 98Z" opacity=".55"/>
+            </g>
+          </g>
+        </svg>
+      </h1>
+      <p id="rules">Pick a side before the shield drops.<br>Stay there and keep the edge in sight.</p>
+      <button id="tilt" hidden aria-pressed="true"><svg class="ico"><use href="#phone"/></svg><span>Tilt steering on</span><b></b></button>
+      <button id="start" class="primary"><svg class="ico"><use href="#play"/></svg>Start dive<kbd>Space</kbd></button>
+    </div>
+    <div class="guide">
+      <span class="desktop"><svg class="ico"><use href="#mouse"/></svg> Mouse or WASD to steer</span>
+      <span class="desktop"><kbd>Shift</kbd> Boost</span>
+      <span class="desktop"><kbd>Esc</kbd> Pause</span>
+      <span class="touch"><svg class="ico"><use href="#finger"/></svg><span id="touchCopy">Drag to steer</span></span>
+      <span class="touch"><svg class="ico"><use href="#speed"/></svg>Two fingers to boost</span>
+    </div>
+  </section>
+  <div id="speedHud" class="hud">
+    <svg class="ico"><use href="#speed"/></svg>
+    <span id="zone"></span><span id="rate">0</span><span id="extra"></span>
+  </div>
+  <div id="notice" role="status"></div>
+  <div id="badge"><i></i><span>Replay</span><button id="skip" aria-label="Stop replay"><svg class="ico"><use href="#close"/></svg></button></div>
+  <section id="player" aria-label="Replay controls" hidden>
+    <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Replay position">
+    <div class="transport">
+      <button id="playPause" aria-label="Pause replay"><svg class="ico"><use href="#pause"/></svg></button>
+      <div class="timecode"><span id="played"></span> / <span id="duration"></span></div>
+      <label class="speedChoice">
+        <select aria-label="Replay speed" id="replaySpeed">
+          <option value=".25">0.25×</option><option value=".5">0.5×</option>
+          <option value="1" selected>1×</option><option value="1.5">1.5×</option>
+          <option value="2">2×</option><option value="4">4×</option>
+        </select>
+        <svg viewBox="0 0 12 8"><path d="m1 1 5 5 5-5"/></svg>
+      </label>
+      <button id="loopReplay" aria-label="Loop replay" aria-pressed="false" title="Loop replay">
+        <svg class="ico" viewBox="0 0 24 24"><path d="m15 2 4 4-4 4M19 6H7a5 5 0 0 0-5 5v2m7 9-4-4 4-4M5 18h12a5 5 0 0 0 5-5v-2"/></svg>
+      </button>
+      <button id="showRocket" aria-label="Show rocket" aria-pressed="true" title="Show rocket">
+        <svg class="ico" viewBox="0 0 24 24"><path d="m12 2 9.5 18-9.5-4-9.5 4Z" fill="currentColor" stroke="none"/><path d="M12 19v3"/></svg>
+        <span>Rocket</span>
+      </button>
+    </div>
+  </section>
+  <section id="overlay" aria-labelledby="resultTitle">
+    <div class="panel">
+      <div class="label" id="status"></div>
+      <h2 id="resultTitle"></h2>
+      <div id="runStats"><span id="finalDepth"></span><span class="unit">m</span></div>
+      <div id="message"></div>
+      <div id="ranking" role="status"></div>
+      <div id="actions">
+        <button id="next" class="primary"><svg class="ico"><use href="#again"/></svg><span>Retry</span><kbd>Space</kbd></button>
+        <button id="rankRun"><svg class="ico"><use href="#trophy"/></svg><span>Post score</span></button>
+        <button id="replay"><svg class="ico"><use href="#play"/></svg>Watch replay</button>
+        <button id="shareDive" title="Share your score and replay together"><svg class="ico"><use href="#share"/></svg>Share dive</button>
+      </div>
+      <div id="feedback" role="status"></div>
+      <button id="homeBtn" class="quiet">Main menu</button>
+    </div>
+  </section>
+  <dialog id="board" aria-labelledby="boardTitle">
+    <header><h2 id="boardTitle">Leaderboard</h2><button class="round" id="closeBoard" aria-label="Close leaderboard"><svg class="ico"><use href="#close"/></svg></button></header>
+    <div id="platforms" role="group" aria-label="Scoreboard">
+      <button data-board="desktop">Desktop</button><button data-board="mobile">Mobile</button>
+    </div>
+    <form id="entry">
+      <label for="pilot" id="entryLabel">Your name</label>
+      <div><input id="pilot" placeholder="Enter your name" aria-describedby="entryHelp" maxlength="16" required autocomplete="off" spellcheck="false" autocapitalize="words"><button id="submitScore" class="primary">Save</button></div>
+      <small id="entryHelp" role="status"></small>
+    </form>
+    <div id="boardStatus" role="status"></div>
+    <ol id="leaders"></ol>
+    <button class="quiet" id="refreshBoard">Refresh scores</button>
+  </dialog>
+  <div id="announce" role="status" aria-live="polite"></div>
+</main>
+<script src="rocket.js"></script>
+<script src="cursor.js"></script>
+<script src="mandelbrot.js"></script>
+<script src="splash.js"></script>
+<script src="extras.js"></script>
+<script src="leaderboard.js"></script>
+<script src="music.js"></script>
+<script src="replay.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

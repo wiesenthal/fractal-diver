@@ -1,0 +1,10 @@
+.vercel/
+.env
+.env.*
+node_modules/
+.DS_Store
+Fractal-Diver-Game.html
+test-results/
+playwright-report/
+*.log
+__pycache__/
