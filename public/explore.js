@@ -38,7 +38,8 @@ function fractalExplorer(surface,w,h,wake){
   }
   function zoom(dz){
     if(!Number.isFinite(dz)||!dz)return;
-    if(camera.z+dz<=0){dz=-camera.z;rate=remaining=0}
+    // A zoom-in followed by a zoom-out can leave a few ulps above 1×.
+    if(dz<0&&camera.z+dz<=1e-12){dz=-camera.z;rate=remaining=0}
     Mandelbrot.advance(camera,dz,ax,ay);
   }
   function nudge(amount,x=w/2,y=h/2){

@@ -299,7 +299,8 @@ function sharing(feedback,audioTrack){
   }
   async function send(file){
     const epoch=generation;
-    const title=['Fractal Diver',details.score,details.rank()].filter(Boolean).join(' · ');
+    const drop=details.side==='Drop';
+    const title=['Fractal Diver',drop?'Drop':'',details.score,details.rank()].filter(Boolean).join(' · ');
     const note=file===card?'Video unavailable. Sharing your score image.':'';
     const update=text=>{if(epoch===generation)feedback(text)};
     try{
@@ -314,7 +315,7 @@ function sharing(feedback,audioTrack){
         reader.readAsDataURL(file);return;
       }
       if(navigator.share&&navigator.canShare?.({files:[file]})){
-        try{await navigator.share({files:[file],title,text:title+' · fractaldiver.com'});update(note);return}
+        try{await navigator.share({files:[file],title,text:title+' · fractaldiver.com'+(drop?'/#drop':'')});update(note);return}
         catch(error){
           if(error.name==='AbortError'){update('');return}
           // Some browsers expire the original tap while the video renders.

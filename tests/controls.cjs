@@ -69,7 +69,7 @@ try{
  const p=await browser.newPage({viewport:{width:1280,height:800}});
  await p.goto(game);
  const result=await p.evaluate(()=>{
-   const cursor=diveCursor(document.createElement('canvas'));
+   const cursor=diveCursor(document.createElement('canvas'),'spaceship');
    cursor.change(1280,800,2);
    const c=Mandelbrot.camera(1.6);
    const left=640-1.3*800/c.span;
@@ -80,7 +80,7 @@ try{
    const a={x:left+25,y:300,angle:0},b={...a,y:500};
    const swept=cursor.contact(c,a,b);
    const normal=cursor.pitch(2.5),boosted=cursor.pitch(8);
-   const projection=rocketModel();
+   const projection=rocketModel('spaceship');
    const height=pitch=>{
      const ys=projection(pitch,false).mask.filter((_,i)=>i%2);
      return Math.max(...ys)-Math.min(...ys);

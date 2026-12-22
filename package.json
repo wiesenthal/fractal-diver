@@ -13,7 +13,7 @@
   "scripts": {
     "start": "python3 -m http.server 8000 --directory public --bind 127.0.0.1",
     "test": "node tests/pullback.cjs && node tests/music.cjs",
-    "test:browser": "node tests/smoke.cjs && node tests/smoke.cjs webkit && node tests/replay.cjs && node tests/leaderboards.cjs && node tests/explore.cjs && node tests/vehicles.cjs"
+    "test:browser": "node tests/smoke.cjs && node tests/smoke.cjs webkit && node tests/drop.cjs && node tests/replay.cjs && node tests/leaderboards.cjs && node tests/explore.cjs && node tests/vehicles.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.1"

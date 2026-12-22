@@ -1,12 +1,13 @@
 'use strict';
-function diveCursor(canvas,initial='spaceship'){
+function diveCursor(canvas,initial='bug'){
   const ctx=canvas.getContext('2d');
   let pose,kind,style;
   const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
   const trail=[];
   let w,h,r;
   // Two degrees is less than a screen pixel of movement at game scale.
-  const pitch=velocity=>2*Math.round(37*(1-Math.exp(-Math.max(0,velocity-.14)/3.2)));
+  // Let the slower touch controls reach a comparable angle at cruise.
+  const pitch=velocity=>2*Math.round(37*-Math.expm1(-Math.max(0,velocity-.14)/(mobile?1.7:3)));
   let nextPitch=0;
   function select(id){
     kind=id;style=vehicles[id];
@@ -178,5 +179,5 @@ function diveCursor(canvas,initial='spaceship'){
     ctx.fillStyle='#fff';ctx.fillText(Math.max(1,Math.ceil(seconds)),0,1);
     ctx.restore();
   }
-  return {draw,pitch,prepare,select,preview:()=>pose(12,false).image,contact,shield,reset,change,impact,get padding(){return r*1.35},clear:()=>ctx.clearRect(0,0,w,h)};
+  return {draw,pitch,prepare,select,contact,shield,reset,change,impact,get padding(){return r*1.35},clear:()=>ctx.clearRect(0,0,w,h)};
 }

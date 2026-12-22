@@ -1,6 +1,8 @@
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const url=process.argv[2]||'http://127.0.0.1:8000/';
+const production=['fractaldiver.com','www.fractaldiver.com','fractal-diver.vercel.app'].includes(new URL(url).hostname);
+const destination=production?'https://explore.fractaldiver.com/':url+'#explore';
 
 async function check(browser,mobile){
   const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:960,height:600},hasTouch:mobile,isMobile:mobile});
@@ -17,10 +19,22 @@ async function check(browser,mobile){
     assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
     assert.equal(await p.getAttribute('#battleLink','href'),'https://battle.fractaldiver.com/');
     assert.equal(await p.getAttribute('#githubLink','href'),'https://github.com/wiesenthal/fractal-diver');
+    assert.equal(await p.locator('#exploreLink').evaluate(a=>a.href),destination);
+    // At 60 Hz the two easing curves can leave a tiny positive residue.
+    const fitted=await p.evaluate(()=>{
+      const view=fractalExplorer(document.getElementById('flight'),innerWidth,innerHeight,()=>{});
+      for(const code of ['Equal','Minus']){
+        view.key(new KeyboardEvent('keydown',{code}));
+        for(let i=0;i<60;i++)view.step(1/60);
+      }
+      view.close();
+      return [view.camera.z,document.getElementById('zoomOut').disabled];
+    });
+    assert.deepEqual(fitted,[0,true]);
     const click=selector=>mobile?p.tap(selector):p.click(selector);
     await click('#exploreLink');
     await p.waitForSelector('#exploreBack');
-    assert.ok(p.url().endsWith('#explore'));
+    assert.equal(p.url(),destination);
     assert.equal(await p.textContent('#zoomLevel'),'1×');
     assert.equal(await p.locator('#depthHud').isVisible(),false);
     await p.evaluate(()=>{
@@ -79,12 +93,18 @@ async function check(browser,mobile){
     await p.goBack();await p.waitForSelector('#start');
     await p.goForward();await p.waitForSelector('#newView');
     await click('#exploreBack');await p.waitForSelector('#start');
-    await p.goto(url+'#explore');await p.reload();
+    await p.goto(url+'#explore');await p.waitForURL(destination);await p.reload();
     await p.waitForSelector('#newView');await p.keyboard.press('Escape');await p.waitForSelector('#start');
+    assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
+    assert.equal(await p.getAttribute('body','data-mode'),'dive');
+    await click('#chooseRide');await click('[data-id="dragon"]');
+    await click('#exploreLink');await p.waitForSelector('#newView');
+    assert.equal(await p.getAttribute('body','data-vehicle'),'dragon');
+    await click('#exploreBack');await p.waitForSelector('#start');
     assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
     assert.deepEqual(requests,[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS',mobile?'WebKit touch':'Chromium mouse','pan, anchored zoom, momentum, stop, reset, five views, history and no score requests');
+    console.log('PASS',mobile?'WebKit touch':'Chromium mouse','pan, anchored zoom, momentum, stop, reset, five views, history, palette and no score requests');
   }finally{await p.close()}
 }
 (async()=>{

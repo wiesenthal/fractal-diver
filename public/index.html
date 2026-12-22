@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030d1e">
 <title>Fractal Diver</title>
-<meta name="description" content="Start inside or outside the Mandelbrot set. Keep the edge in sight without crossing it. Share your deepest dives and watch the replays.">
+<meta name="description" content="Skim the Mandelbrot set in Dive or race across its edge in Drop. Share your deepest zoom, watch the replay, or explore at your own speed.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23051222'/%3E%3Cpath fill='%2374ffe0' d='M24 5L44 39 24 31 4 39Z'/%3E%3Cpath fill='%23051222' d='M24 20L29 34 19 34Z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-state="home">
+<body data-state="loading">
 <svg width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="trophy" viewBox="0 0 24 24"><path d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0V3ZM6 5H2.5v2A4.7 4.7 0 0 0 7 11.5M18 5h3.5v2a4.7 4.7 0 0 1-4.5 4.5M12 14v4m-4.5 3h9M9 20.5l.8-2.5h4.4l.8 2.5"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M15.7 8.8a4.8 4.8 0 0 1 0 6.4m3-9.5a9.4 9.4 0 0 1 0 12.6"/></symbol>
@@ -46,7 +46,7 @@
     <button class="round" id="exit" hidden aria-label="Back to explorer"><svg class="ico"><use href="#close"/></svg></button>
     <button class="round" id="zero" hidden aria-label="Recenter tilt"><svg class="ico"><use href="#aim"/></svg></button>
     <button id="chooseRide" aria-haspopup="dialog" aria-controls="rides" title="Choose a vehicle">
-      <canvas width="160" height="160" aria-hidden="true"></canvas><span>Spaceship</span>
+      <canvas width="160" height="160" aria-hidden="true"></canvas><span>Bug</span>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
     <button class="round" id="audio" aria-label="Sound off" title="Music (M)"><svg class="ico"><use href="#muted"/></svg></button>
@@ -84,9 +84,15 @@
           </g>
         </svg>
       </h1>
-      <p id="rules">Pick a side before the shield drops.<br>Stay there and keep the edge in sight.</p>
-      <button id="tilt" hidden aria-pressed="true"><svg class="ico"><use href="#phone"/></svg><span>Tilt steering on</span><b></b></button>
-      <button id="start" class="primary"><svg class="ico"><use href="#play"/></svg>Start dive<kbd>Space</kbd></button>
+      <div class="launch">
+        <div id="modes" role="group" aria-label="Game mode">
+          <button id="diveMode" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 12 2l9 3.5V11c0 4-4 8.5-9 11-5-2.5-9-7-9-11Z"/><path d="M12 6v11l4-4m-4 4-4-4"/></svg>Dive</button>
+          <button id="dropMode" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8 6 8-6m-16 7 8 6 8-6M8 2v4m8-4v4m-4-3v6"/></svg>Drop</button>
+        </div>
+        <p id="rules" aria-live="polite"></p>
+        <button id="tilt" hidden aria-pressed="true"><svg class="ico"><use href="#phone"/></svg><span>Tilt steering on</span><b></b></button>
+        <button id="start" class="primary"><svg class="ico"><use href="#play"/></svg><span>Start dive</span><kbd>Space</kbd></button>
+      </div>
     </div>
     <div class="guide">
       <span class="desktop"><svg class="ico"><use href="#mouse"/></svg> Mouse or WASD to steer</span>
@@ -96,7 +102,7 @@
       <span class="touch"><svg class="ico"><use href="#speed"/></svg>Two fingers to boost</span>
     </div>
     <div class="homeLinks" role="navigation" aria-label="More from Fractal Diver">
-      <a id="exploreLink" href="#explore"><svg class="ico" aria-hidden="true"><use href="#compass"/></svg>Explore</a>
+      <a id="exploreLink" href="https://explore.fractaldiver.com/"><svg class="ico" aria-hidden="true"><use href="#compass"/></svg>Explore</a>
       <a id="battleLink" href="https://battle.fractaldiver.com/" target="_blank" rel="noopener noreferrer" aria-label="Battle (opens in a new tab)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15 3 3l.6 4.3L13 17m0 2 6-6m-3 3 5 5M9 9l7.7-5.4L21 3l-.6 4.3-5.2 5.2M8 16l-5 5m2-8 6 6m-2-4 2-2"/></svg>Battle</a>
       <a id="githubLink" href="https://github.com/wiesenthal/fractal-diver" target="_blank" rel="noopener noreferrer" aria-label="Fractal Diver on GitHub (opens in a new tab)">GitHub<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6.5 6H18v11.5"/></svg></a>
     </div>
@@ -135,8 +141,8 @@
       <button id="loopReplay" aria-label="Loop replay" aria-pressed="false" title="Loop replay">
         <svg class="ico" viewBox="0 0 24 24"><path d="m15 2 4 4-4 4M19 6H7a5 5 0 0 0-5 5v2m7 9-4-4 4-4M5 18h12a5 5 0 0 0 5-5v-2"/></svg>
       </button>
-      <button id="showRocket" aria-label="Show rocket" aria-pressed="true" title="Show rocket">
-        <canvas width="160" height="160" aria-hidden="true"></canvas><span>Ship</span>
+      <button id="showRocket" aria-label="Show bug" aria-pressed="true" title="Show bug">
+        <canvas width="160" height="160" aria-hidden="true"></canvas><span>Bug</span>
       </button>
     </div>
   </section>
@@ -151,7 +157,7 @@
         <button id="next" class="primary"><svg class="ico"><use href="#again"/></svg><span>Retry</span><kbd>Space</kbd></button>
         <button id="rankRun"><svg class="ico"><use href="#trophy"/></svg><span>Post score</span></button>
         <button id="replay"><svg class="ico"><use href="#play"/></svg>Watch replay</button>
-        <button id="shareDive" title="Share your score and replay together"><svg class="ico"><use href="#share"/></svg>Share dive</button>
+        <button id="shareDive" title="Share your score and replay together"><svg class="ico"><use href="#share"/></svg><span>Share dive</span></button>
       </div>
       <div id="feedback" role="status"></div>
       <button id="homeBtn" class="quiet">Main menu</button>

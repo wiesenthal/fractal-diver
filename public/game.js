@@ -7,16 +7,15 @@
   const keyAudio='fractalDiving.audio';
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   function save(k,v){try{localStorage.setItem(k,String(v))}catch{}}
-  const savedRide=read('fractalDiver.vehicle');
-  let ride=Object.hasOwn(vehicles,savedRide)?savedRide:'spaceship';
+  const exploreHost=location.hostname==='explore.fractaldiver.com';
+  const mainHost=['fractaldiver.com','www.fractaldiver.com','fractal-diver.vercel.app'].includes(location.hostname);
+  const savedRide=exploreHost?new URLSearchParams(location.hash.slice(1)).get('theme'):read('fractalDiver.vehicle');
+  let ride=Object.hasOwn(vehicles,savedRide)?savedRide:'bug';
   const display=diveCursor(surface,ride);
-  // Keep the existing ship record, even on devices with a higher old Zoom score.
-  const keyBest='fractalDiving.hard.best.v2';
-  let record=Math.max(0,Number(read(keyBest))||0);
+  let drop=false,keyBest,record;
   // The boards and old personal bests encode log2(zoom) in hundredths.
   // Use the same precision everywhere a score is shown, even during replay.
   const scoreText=n=>Mandelbrot.zoomText(Math.floor(n)/100);
-  $('best').textContent=scoreText(record);
   let sound=read(keyAudio)!=='0',context,music;
   const phoneAudio=window.webkit?.messageHandlers?.gameAudio;
   const ios=phoneAudio||/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -82,7 +81,33 @@
   }
   const tilt=motionInput(notice);
   const mouse=flightMouse(surface,pause);
-  const boards=leaderboards(read,save,scoreText);
+  const boards=leaderboards(read,save,scoreText,()=>drop);
+  const dropSpeed=1.6;
+  function chooseMode(isDrop){
+    if(state!=='home'||starting)return;
+    drop=isDrop;
+    body.dataset.mode=drop?'drop':'dive';
+    $('diveMode').setAttribute('aria-pressed',!drop);
+    $('dropMode').setAttribute('aria-pressed',drop);
+    const [first,second]=drop
+      ?['Cross the edge freely at '+dropSpeed+'× speed.','One solid color ends your drop.']
+      :['Pick a side before the shield drops.','Stay there and keep the edge in sight.'];
+    $('rules').replaceChildren(first,document.createElement('br'),second);
+    surface.setAttribute('aria-label',first+' '+second);
+    $('start').querySelector('span').textContent=drop?'Start drop':'Start dive';
+    $('shareDive').querySelector('span').textContent=drop?'Share drop':'Share dive';
+    $('bestHud').setAttribute('aria-label',drop?'Drop leaderboard':'Dive leaderboard');
+    keyBest=drop?'fractalDiver.drop.best':'fractalDiving.hard.best.v2';
+    record=Math.max(0,Number(read(keyBest))||0);
+    $('best').textContent=scoreText(record);
+  }
+  for(const id of ['dive','drop'])$(id+'Mode').onclick=()=>{
+    if(starting)return;
+    chooseMode(id==='drop');
+    const url=new URL(location.href);
+    url.hash=drop?'drop':'';
+    window.history.replaceState(null,'',url);
+  };
   // The leaderboard checks zoom against simulation time. Keep real time
   // for controls and replay, and advance the dive clock with the camera.
   let diveTime=0;
@@ -119,18 +144,30 @@
   }
   function leaveExplorer(){
     if(state!=='explore')return;
+    if(exploreHost){location.assign('https://fractaldiver.com/');return}
     if(window.history.state?.fromMenu)window.history.back();
     else{
       window.history.replaceState(null,'',location.pathname+location.search);
       home();
     }
   }
-  function syncExplorer(){
-    if(location.hash==='#explore')openExplorer();
-    else if(state==='explore')home();
+  function updateExploreLink(){
+    // Only the chosen palette crosses origins. Local and bundled builds
+    // continue to work without a network connection.
+    $('exploreLink').href=mainHost?'https://explore.fractaldiver.com/'+(ride==='bug'?'':'#theme='+ride):'#explore';
   }
-  window.addEventListener('hashchange',syncExplorer);
-  $('exploreLink').onclick=e=>{
+  function syncLocation(){
+    if(exploreHost){
+      document.title='Explore · Fractal Diver';
+      openExplorer();
+    }else if(location.hash==='#explore'){
+      if(mainHost)location.replace($('exploreLink').href);
+      else openExplorer();
+    }else if(state==='explore')home();
+    else chooseMode(location.hash==='#drop');
+  }
+  window.addEventListener('hashchange',syncLocation);
+  if(!mainHost)$('exploreLink').onclick=e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
     e.preventDefault();
     if(starting)return;
@@ -149,12 +186,12 @@
     }
     if(s==='over'||s==='paused'){
       const pause=s==='paused';
-      $('status').textContent=pause?'Fractal Diver':cause;
+      $('status').textContent=pause?(drop?'Fractal Diver · Drop':'Fractal Diver'):cause;
       $('rankRun').hidden=pause;
       $('resultTitle').textContent=pause?'Paused':'Crashed';
       $('finalDepth').textContent=scoreText(points);
       $('message').textContent=elapsed.toFixed(1)+' s  ·  '+(!pause&&high?'New best!':'Best '+scoreText(record));
-      $('next').querySelector('span').textContent=pause?'Resume':'Dive again';
+      $('next').querySelector('span').textContent=pause?'Resume':drop?'Drop again':'Dive again';
       $('next').querySelector('use').setAttribute('href',pause?'#play':'#again');
       $('announce').textContent=(pause?'Paused':cause)+' at '+scoreText(points)+'. '+$('message').textContent;
     }
@@ -193,6 +230,11 @@
     if($(id).textContent!==value)$(id).textContent=value;
   }
   function zone(warning){
+    if(drop){
+      setText('zone',locked?'Drop':'Drop in '+Math.max(1,Math.ceil(approachSeconds-diveTime)));
+      if(body.dataset.side!=='drop')body.dataset.side='drop';
+      return;
+    }
     const side=inside?'Inside':'Outside';
     setText('zone',warning?'Move off the edge':locked?side+' · '+(inside?'Stay in':'Stay out'):'Shield · '+side);
     const color=warning?'edge':locked?(inside?'inside':'outside'):'shield';
@@ -210,7 +252,7 @@
     starting=false;
     if(s!==state||document.hidden){tilt.stop();audioSession(false);return}
     if(!resuming){
-      inside=true;locked=clearHull=false;
+      inside=!drop;locked=clearHull=false;
       boards.start();
       share.clean();$('feedback').textContent='';
       points=elapsed=diveTime=boost=0;velocity=approachSpeed;
@@ -236,6 +278,7 @@
     display.reset();display.clear();history=[];share.clean();
     backdrop.x=backdrop.y=backdrop.aimX=backdrop.aimY=0;
     changeState('home');
+    chooseMode(location.hash==='#drop');
   }
   function action(){
     if(watching)return;
@@ -263,10 +306,12 @@
     }
     if(!locked&&diveTime>=approachSeconds){
       locked=true;
-      const p=position();
-      inside=Mandelbrot.distanceAt(cam,w,h)(p.x,p.y)===0;
-      clearHull=!display.contact(cam,p,p,inside);
-      $('announce').textContent=inside?'Shield down. Stay inside.':'Shield down. Stay outside.';
+      if(!drop){
+        const p=position();
+        inside=Mandelbrot.distanceAt(cam,w,h)(p.x,p.y)===0;
+        clearHull=!display.contact(cam,p,p,inside);
+        $('announce').textContent=inside?'Shield down. Stay inside.':'Shield down. Stay outside.';
+      }
     }
     const fire=locked&&(held.has('ShiftLeft')||held.has('ShiftRight')||touches.size>1||mouseHeld);
     if(fire!==fast){
@@ -298,7 +343,7 @@
     const rate=diveTime<approachSeconds ? 1 : diveRate(cam.z);
     const diveStep=dt*rate;
     const t=cap((diveTime-approachSeconds)/rampSeconds,0,1);
-    const cruise=2.5+1.7*(1-Math.exp(-cam.z*.021));
+    const cruise=(2.5+1.7*(1-Math.exp(-cam.z*.021)))*(drop?dropSpeed:1);
     const speed=approachSpeed+(cruise-approachSpeed)*t*t*(3-2*t);
     const diveSpeed=speed+(cruise*2.8-speed)*boost;
     velocity=diveSpeed*rate;
@@ -306,7 +351,7 @@
     // Lock the center immediately. A wing already across the edge at
     // shield expiry gets a chance to clear before the full hull is armed.
     const here={x:prev.x+vx,y:prev.y+vy,angle,pitch};
-    const contact=locked&&display.contact(cam,prev,here,inside,!clearHull);
+    const contact=!drop&&locked&&display.contact(cam,prev,here,inside,!clearHull);
     if(contact)({angle,pitch}=contact);
     if(movement.pointing){
       const dest=contact||here;
@@ -324,9 +369,11 @@
       }
       if(moveX||moveY)Mandelbrot.pan(cam,moveX/w,moveY/h);
     }
-    const ship=position();
-    if(!locked)inside=Mandelbrot.distanceAt(cam,w,h)(ship.x,ship.y)===0;
-    else if(!clearHull&&!contact)clearHull=!display.contact(cam,position(),position(),inside);
+    if(!drop&&(!locked||!clearHull)){
+      const ship=position();
+      if(!locked)inside=Mandelbrot.distanceAt(cam,w,h)(ship.x,ship.y)===0;
+      else if(!contact)clearHull=!display.contact(cam,ship,ship,inside);
+    }
     if(!contact){
       Mandelbrot.advance(cam,diveSpeed*diveStep,ax,ay);
       diveTime+=diveStep;
@@ -448,7 +495,7 @@
     const ship=position();
     // Only the hull at the current zoom matters during the shield. Crossing
     // a boundary earlier in the frame should leave no lingering warning.
-    const warning=!locked&&!!display.contact(cam,ship,ship,inside);
+    const warning=!drop&&!locked&&!!display.contact(cam,ship,ship,inside);
     zone(warning);
     if(body.hasAttribute('data-aiming')){
       $('depthHud').classList.toggle('dim',ship.y<145&&ship.x<200);
@@ -456,7 +503,7 @@
       $('toolbar').classList.toggle('dim',ship.y<122&&ship.x>w-235);
     }
     display.draw(ship,time,fast,lowMotion.matches||s==='paused'||player.paused,moveX,moveY,warning);
-    if(!locked)display.shield(cam,Math.max(0,approachSeconds-time),approachSeconds,lowMotion.matches,ship);
+    if(!drop&&!locked)display.shield(cam,Math.max(0,approachSeconds-time),approachSeconds,lowMotion.matches,ship);
     if(check&&locked&&varied!=null){
       if(varied)flat=0;
       else if(!flat)flat=elapsed;
@@ -482,7 +529,7 @@
     }
     const candidates=[.21,.4,.59,.74,.87].map(t=>frameAt(t*end));
     const shot=candidates[Mandelbrot.highlight(candidates.map(f=>f.c))];
-    const info={side:lastFrame.inside?'Inside':'Outside',score:scoreText(lastFrame.points),sub:end.toFixed(1)+' s',rank:()=>boards.rank};
+    const info={side:drop?'Drop':lastFrame.inside?'Inside':'Outside',score:scoreText(lastFrame.points),sub:end.toFixed(1)+' s',rank:()=>boards.rank};
     display.reset();load(shot);drawActive('play',false);
     share.makeCard($('set'),info);load(lastFrame);
   }
@@ -532,7 +579,7 @@
       load(history[playIndex]);score();
       drawActive('play',false);
       $('badge').querySelector('span').textContent='Making video  '+Math.floor(100*playTime/(history.at(-1).time+2.35))+'%';
-      share.compose($('set'),{score:scoreText(points),sub:locked?(inside?'Inside':'Outside'):'Shield'});
+      share.compose($('set'),{score:scoreText(points),sub:drop?'Drop':locked?(inside?'Inside':'Outside'):'Shield'});
       if(playIndex===history.length-1)crash();
     }else if(state==='rewind'){
       reverse+=dt;
@@ -636,12 +683,15 @@
   mandel=Mandelbrot.create($('set'),vehicles[ride].colors);
   vehiclePicker(display,ride,id=>{
     ride=id;save('fractalDiver.vehicle',id);
+    updateExploreLink();
     mandel.setPalette(vehicles[id].colors);
     releaseView();dirty=true;
   },()=>{last=performance.now();schedule()});
   $('set').addEventListener('webglcontextlost',e=>{e.preventDefault();pause()});
   $('set').addEventListener('webglcontextrestored',()=>{mandel=Mandelbrot.create($('set'),vehicles[ride].colors);releaseView();dirty=true;schedule()});
   measure();
-  syncExplorer();
+  updateExploreLink();
+  body.dataset.state='home';
+  syncLocation();
   started=true;last=performance.now();frame(last);
 })();

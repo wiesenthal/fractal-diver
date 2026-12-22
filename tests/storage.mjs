@@ -3,8 +3,9 @@ import {del,put} from '@vercel/blob';
 process.env.NODE_ENV='test';
 const {default:scores}=await import('../api/scores.js');
 if(!process.env.BLOB_READ_WRITE_TOKEN)throw Error('Missing storage environment');
-async function invoke(board,action,body,expected=200){
+async function invoke(board,action,body,expected=200,mode){
   const query=action==='ranks'?{board,ranks:'1'}:{[action]:board};
+  if(mode)query.mode=mode;
   const req={method:body?'POST':'GET',query,body,headers:{origin:'https://fractaldiver.com','content-type':'application/json','user-agent':board==='mobile'?'iPhone Mobile':'Desktop'}};
   const res={code:200,setHeader(){},status(n){this.code=n;return this},json(data){assert.equal(this.code,expected,JSON.stringify(data.error));return data}};
   return scores(req,res);
@@ -43,6 +44,15 @@ try{
  assert.equal((await invoke('desktop','ranks')).scores.length,26);
  console.log('PASS combined global standings, ties, position #28 outside top 25, improvement and public cutoff');
  console.log('PASS private test boards, ranking, personal best, concurrent updates, cross-board and invalid submissions');
+ const dropTicket=async board=>(await invoke(board,'start',null,200,'drop')).ticket;
+ const sample={...body,ticket:await dropTicket('desktop'),score:323};
+ await invoke('desktop','board',sample,400);
+ await invoke('desktop','board',sample,200,'drop');
+ await invoke('mobile','board',{...body,score:142,ticket:await dropTicket('mobile')},200,'drop');
+ assert.deepEqual(await invoke('desktop','ranks',null,200,'drop'),{scores:[323],global:[323]});
+ assert.deepEqual(await invoke('mobile','ranks',null,200,'drop'),{scores:[142],global:[323]});
+ assert.equal((await invoke('desktop','ranks')).scores.length,26);
+ console.log('PASS Drop rankings, higher speed, separate records and tickets across modes');
 }finally{
- await del(['desktop','mobile'].map(board=>'tests/'+process.pid+'/'+board+'.json'));
+ await del(['desktop','mobile','drop/desktop','drop/mobile'].map(board=>'tests/'+process.pid+'/'+board+'.json'));
 }

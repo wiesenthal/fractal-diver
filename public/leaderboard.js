@@ -1,5 +1,5 @@
 'use strict';
-function leaderboards(read,save,scoreText){
+function leaderboards(read,save,scoreText,isDrop){
   const rankNumber=n=>n.toLocaleString('en-US');
   const $=id=>document.getElementById(id);
   const dialog=$('board'),form=$('entry'),name=$('pilot'),message=$('boardStatus');
@@ -13,7 +13,8 @@ function leaderboards(read,save,scoreText){
   const title=side=>side==='mobile'?'Mobile':'Desktop';
   const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   let player=read('fractalDiver.player'),savedName=read('fractalDiver.name')||'';
-  function request(query,entry){
+  function request(query,entry,drop=isDrop()){
+    if(drop)query+='&mode=drop';
     const controller=new AbortController();
     const limit=setTimeout(()=>controller.abort(),6500);
     return fetch(base+'/api/scores?'+query,{
@@ -28,7 +29,7 @@ function leaderboards(read,save,scoreText){
   }
   function start(){
     // The timestamp request never blocks launch and contains no name or score.
-    run={ticket:request('start='+own).catch(()=>null)};
+    run={drop:isDrop(),ticket:request('start='+own).catch(()=>null)};
   }
   function showRank(rank,globalRank){
     run.globalRank=globalRank;
@@ -88,6 +89,7 @@ function leaderboards(read,save,scoreText){
     if(posting)return;
     const serial=++sequence;
     current=board;
+    $('boardTitle').textContent=isDrop()?'Drop leaderboard':'Dive leaderboard';
     if(!dialog.open){
       name.value=savedName;
       dialog.showModal();
@@ -100,7 +102,7 @@ function leaderboards(read,save,scoreText){
       const {rows}=await request('board='+board);
       if(serial!==sequence)return;
       render(rows);
-      message.textContent=rows.length?'':'No scores yet. Be the first to post a dive.';
+      message.textContent=rows.length?'':'No scores yet. Be the first to post a run.';
     }catch{
       if(serial===sequence)message.textContent='Can’t reach the leaderboard. Your best stays on this device.';
     }
@@ -122,9 +124,9 @@ function leaderboards(read,save,scoreText){
     ++sequence;
     try{
       const ticket=await attempt.ticket;
-      if(!ticket){message.textContent='This dive started offline. Start a new dive online to post.';return}
+      if(!ticket){message.textContent='This run started offline. Start a new run online to post.';return}
       if(!player){player=token();save('fractalDiver.player',player)}
-      const result=await request('board='+own,{player,name:pilot,ticket:ticket.ticket,score:attempt.score,time:attempt.time});
+      const result=await request('board='+own,{player,name:pilot,ticket:ticket.ticket,score:attempt.score,time:attempt.time},attempt.drop);
       attempt.done=true;attempt.posted=result.posted;
       if(run!==attempt)return;
       rankButton.querySelector('span').textContent='Leaderboard';

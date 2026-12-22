@@ -1,7 +1,7 @@
 'use strict';
 // The ship points down -Y with its canopy facing +Z. Revolved sections
 // describe the cockpit, fuselage and two recessed engines in model space.
-function rocketModel(kind='spaceship'){
+function rocketModel(kind='bug',preview=false){
   const spec=vehicles[kind];
   const triangles=[],cache=new Map();
   const ice=0xe2faff,alloy=0x91c9de,teal=0x0cbac4,glass=0x033148,ink=0x021122;
@@ -50,7 +50,8 @@ function rocketModel(kind='spaceship'){
 
   // Rasterize each distinct pitch once into a small depth buffer. The alpha
   // mask before outlining also gives us the exact projected collision shape.
-  const size=160,half=size/2;
+  const size=preview?320:160,half=size/2,scale=half/40;
+  const bank=preview?-.52:0,sb=Math.sin(bank),cb=Math.cos(bank);
   const depth=new Float32Array(size*size);
   const frame=new ImageData(size,size),pixels=new Uint32Array(frame.data.buffer);
   function render(pitch,warning){
@@ -58,8 +59,9 @@ function rocketModel(kind='spaceship'){
     if(cache.has(key))return cache.get(key);
     const theta=pitch*spec.pitch*Math.PI/180,cs=Math.cos(theta),sn=Math.sin(theta);
     function project([x,y,z]){
-      const depth=y*sn+z*cs,k=155/(155-depth);
-      return [half+2*k*x,half+2*k*(y*cs-z*sn),k];
+      const height=z*cb-x*sb;
+      const depth=y*sn+height*cs,k=155/(155-depth);
+      return [half+scale*k*(x*cb+z*sb),half+scale*k*(y*cs-height*sn),k];
     }
     const image=document.createElement('canvas');
     image.width=image.height=size;
@@ -69,11 +71,17 @@ function rocketModel(kind='spaceship'){
       const [x,y,z]=project(va),[x1,y1,z1]=project(vb),[x2,y2,z2]=project(vc);
       const ax=x1-x,ay=y1-y,bx=x2-x,by=y2-y,area=ax*by-ay*bx;
       if(Math.abs(area)<.001)continue;
-      // A fixed key light reveals the changing slopes of the panels.
-      const nx=(ay*(z2-z)-by*(z1-z))*310/area,ny=(bx*(z1-z)-ax*(z2-z))*310/area;
-      const light=Math.max(0,(.52-.62*nx-.58*ny)/Math.hypot(nx,ny,1));
-      const lit=color===glow||color===hot?1:.55+.78*light;
-      let red=(color>>16)*lit,green=((color>>8)&255)*lit,blue=(color&255)*lit;
+      // One lighting calculation per facet, independent of the render loop.
+      // A cold rim light separates the underside from the black interior.
+      const nx=(ay*(z2-z)-by*(z1-z))*155*scale/area,ny=(bx*(z1-z)-ax*(z2-z))*155*scale/area;
+      const nz=1/Math.hypot(nx,ny,1);
+      const keyLight=Math.max(0,(.61-.62*nx-.49*ny)*nz);
+      const rim=Math.max(0,(.89*nx+.44*ny+.08)*nz)**3;
+      const shine=Math.max(0,(.897-.346*nx-.273*ny)*nz)**32;
+      const lit=color===glow||color===hot?1:.36+.87*keyLight+.53*rim;
+      let red=(color>>16)*lit+shine*105+rim*16;
+      let green=((color>>8)&255)*lit+shine*122+rim*48;
+      let blue=(color&255)*lit+shine*134+rim*93;
       if(warning){
         red=Math.min(255,green*1.7+15);
         green=color===hot?210:green*.21;blue*=.26;
@@ -97,14 +105,14 @@ function rocketModel(kind='spaceship'){
       if(border){
         for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
           const k=at+dx+dy*size;
-          if(!depth[k]&&dx*dx+dy*dy<=10)pixels[k]=warning?0xff160423:0xff241504;
+          if(!depth[k]&&dx*dx+dy*dy<=(preview?4:8))pixels[k]=warning?0xff160423:0xff1b0c06;
         }
       }
-      if((border&&(i%3===0||j%3===0))||(i%5===0&&j%5===0))mask.push((i+.5-half)/2,(j+.5-half)/2);
+      if(!preview&&((border&&(i%3===0||j%3===0))||(i%5===0&&j%5===0)))mask.push((i+.5-half)/scale,(j+.5-half)/scale);
     }
     ctx.putImageData(frame,0,0);
     const [x,y]=project(spec.engine);
-    const pose={image,mask,engineX:(x-half)/2,engineY:(y-half)/2,cs,sn};
+    const pose={image,mask,engineX:(x-half)/scale,engineY:(y-half)/scale,cs,sn};
     cache.set(key,pose);
     return pose;
   }

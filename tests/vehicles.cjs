@@ -24,7 +24,7 @@ async function check(browser,mobile){
   });
   try{
     await p.goto(url);
-    assert.equal(await p.getAttribute('body','data-vehicle'),'spaceship');
+    assert.equal(await p.getAttribute('body','data-vehicle'),'bug');
     assert.deepEqual(await p.evaluate(()=>[0,1,10,Math.log2(2e60),1200].map(Mandelbrot.zoomText)),
       ['1×','2×','1,024×','2 × 10⁶⁰','1.722 × 10³⁶¹']);
     if(mobile)await p.tap('#tilt');
@@ -52,7 +52,12 @@ async function check(browser,mobile){
         gl.readPixels(Math.floor(field.width/2),Math.floor(field.height/2),64,1,gl.RGBA,gl.UNSIGNED_BYTE,samples);
         const palette=hash(samples);
         const project=rocketModel(id);
-        const masks=[0,34,74].map(pitch=>project(pitch,false).mask);
+        const cursor=diveCursor(document.createElement('canvas'),id);
+        const rates=navigator.maxTouchPoints?[.14,1.25,3.5]:[.14,2.5,7];
+        const poses=rates.map(speed=>project(cursor.pitch(speed),false));
+        const masks=[...poses.map(p=>p.mask),project(74,false).mask];
+        const heights=masks.map(mask=>mask.filter((v,i)=>i%2)).map(ys=>Math.max(...ys)-Math.min(...ys));
+        const angled=poses[0].sn===0&&poses[1].sn>.4&&poses[2].sn>poses[1].sn+.1&&heights[2]<.86*heights[0];
         const clipped=masks.some(mask=>!mask.length||mask.some(n=>!Number.isFinite(n)||Math.abs(n)>=39.7));
         for(let i=0;i<100&&state()!=='over';i++){
           if(i===31)dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowUp'}));
@@ -66,10 +71,11 @@ async function check(browser,mobile){
         // Require the identical mesh texture and compare the composited pixels.
         const delta=pixels.reduce((n,v,i)=>n+Math.abs(v-again[i]),0)/pixels.length;
         el('skip').click();el('homeBtn').click();step();
-        return {model,palette,replay,clipped,score,delta,gl:gl.getError()};
+        return {model,palette,replay,clipped,angled,heights,score,delta,gl:gl.getError()};
       },id);
       assert.equal(result.gl,0);
       assert.ok(!result.clipped,id+' projection clipped');
+      assert.ok(result.angled,id+' lacked visible pitch '+result.heights);
       assert.ok(result.replay&&result.delta<3,id+' changed in replay');
       assert.match(result.score,/×/);
       palettes.add(result.palette);models.add(result.model);

@@ -45,7 +45,8 @@ const launch=()=>engine==='webkit'?playwright.webkit.launch():
     assert.ok(require('node:fs').statSync(await file.path()).size>5000);
   };
   assert.equal(await p.title(),'Fractal Diver');
-  assert.equal(await p.locator('#modes,#zoomMode,#hardMode').count(),0);
+  assert.deepEqual(await p.locator('#modes button').allTextContents(),['Dive','Drop']);
+  assert.equal(await p.getAttribute('#diveMode','aria-pressed'),'true');
   await p.evaluate(()=>{
     localStorage.setItem('fractalDiving.hard.best.v2','87');
     localStorage.setItem('fractalDiving.zoom.best.v2','7351');
@@ -91,9 +92,10 @@ const launch=()=>engine==='webkit'?playwright.webkit.launch():
   await p.mouse.move(width*.5,height*.5);await key('Space');await wait('play');
   const cx=width*.5,cy=height*.5;
   // Travel outside, then back across the border before the shield expires.
-  await p.mouse.move(cx,cy-height*.2);await p.waitForTimeout(140);
-  assert.ok((await text('zone')).includes('Shield · Outside'));
-  await p.mouse.move(cx,cy);await p.waitForTimeout(140);
+  await p.mouse.move(cx,cy-height*.2);
+  await p.waitForFunction(()=>document.getElementById('zone').textContent==='Shield · Outside',null,{timeout:1600});
+  await p.mouse.move(cx,cy);
+  await p.waitForFunction(()=>document.getElementById('zone').textContent==='Shield · Inside',null,{timeout:1600});
   assert.equal(await status('state'),'play');
   await p.waitForFunction(()=>document.body.dataset.side==='inside');
   await p.mouse.move(cx,cy+height*.25);

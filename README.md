@@ -1,20 +1,26 @@
 # Fractal Diver
 
-[Play Fractal Diver](https://fractaldiver.com/) · [Explore](https://fractaldiver.com/#explore) · [Battle](https://battle.fractaldiver.com/) · [Run locally](#run-locally) · [Contribute](#contribute)
+[Dive](https://fractaldiver.com/) · [Drop](https://fractaldiver.com/#drop) · [Explore](https://explore.fractaldiver.com/) · [Battle](https://battle.fractaldiver.com/) · [Run locally](#run-locally) · [Contribute](#contribute)
 
-Fly along the edge of the Mandelbrot set. Keep the boundary in sight, stay on your side and see how deep you can go. The fractal under your wings generates the soundtrack as you fly.
+Fly along the Mandelbrot set and see how far you can zoom before the screen turns one color. The fractal under your wings generates the soundtrack as you fly.
 
-[![Fractal Diver start screen with the Mandelbrot boundary in turquoise and orange](docs/fractal-diver.jpg)](https://fractaldiver.com/)
+[![Fractal Diver start screen with Bug selected and the Dive and Drop controls](docs/fractal-diver.jpg)](https://fractaldiver.com/)
 
 ## Explore
 
-[Explore the Mandelbrot set](https://fractaldiver.com/#explore) without a ship, collisions or a score. Drag to pan. On a computer, scroll to adjust zoom speed, steer with the pointer and click to stop. On a phone, pinch to zoom and tap to stop the momentum. Double-click or double-tap a detail to double its size.
+[Explore the Mandelbrot set](https://explore.fractaldiver.com/) without a ship, collisions or a score. Drag to pan. On a computer, scroll to adjust zoom speed, steer with the pointer and click to stop. On a phone, pinch to zoom and tap to stop the momentum. Double-click or double-tap a detail to double its size.
 
 **New view** cycles through five locations. Reset returns to the full set. You can also pan with WASD or the arrow keys, zoom with + and −, stop with Space, reset with R and return to the menu with Esc.
 
 ## How to play
 
-Use the vehicle button beside the speaker to choose Spaceship, Bug, Dragon, Rocket, Submarine, Plane or Boat. Each has its own hull, trail and fractal colors. The browser remembers your choice. Explore uses the same palette.
+Start with Bug or use the vehicle button beside the speaker to choose Spaceship, Dragon, Rocket, Submarine, Plane or Boat. Each has its own 3D hull, trail and fractal colors. The nose pitches into the screen as you speed up. The browser remembers your choice and the Explore link carries your palette over.
+
+### Drop
+
+[Drop](https://fractaldiver.com/#drop) lets you straddle the boundary and cross it as often as you like. After the two-second opening, zoom and boost run at 1.6× the Dive rate at the same depth. Only a solid view ends the run. Aim for fine branches and spirals to keep detail in view.
+
+### Dive
 
 The shield gives you two seconds to choose a starting point. You can cross the boundary while the shield is up. A red ship means your hull overlaps the edge. When the countdown ends, the center of your ship determines which side you need to stay on.
 
@@ -24,7 +30,9 @@ The shield gives you two seconds to choose a starting point. You can cross the b
 
 The nose and wings count as part of the ship. The exhaust is safe. If you straddle the boundary when the shield drops, you have until the hull clears it for the first time. Phone dives accelerate more gently to give you time to steer.
 
-Your score is the zoom multiplier reached from the start of the dive. Three doublings give you **8×**. For large scores the game uses scientific notation, such as **2 × 10⁶⁰**. The leaderboard and local record keep the original hundredths of a doubling so previous scores and ranks carry over.
+### Scores and controls
+
+Your score is the zoom multiplier reached from the start of the run. Three doublings give you **8×**. For large scores the game uses scientific notation, such as **2 × 10⁶⁰**. The leaderboard and local record keep the original hundredths of a doubling so previous scores and ranks carry over.
 
 | Action | Desktop | Phone |
 | --- | --- | --- |
@@ -43,7 +51,7 @@ If mouse capture is unavailable, point directly where you want to dive. On phone
 
 **Share dive** creates a video on your device with your score and music when enabled. Browsers without video recording share a score image. Save your replay before starting another dive, returning to the menu or closing the page.
 
-**Post score** submits your chosen name and best run to the Mobile or Desktop leaderboard. The top 25 names on each board are public. Your global rank uses the best score for each player across both boards. You can play without posting.
+**Post score** submits your chosen name and best run to the Mobile or Desktop leaderboard for the selected mode. The top 25 names on each board are public. Dive and Drop have separate personal bests and global ranks. Each global rank uses the best score for each player across both devices in that mode. You can play without posting.
 
 ## Run locally
 
@@ -62,7 +70,7 @@ For a single HTML file you can open offline, run `python3 offline.py Fractal-Div
 ## How it works
 
 - [Renderer](public/mandelbrot.js) · WebGL 2 computes the fractal directly at first. Deeper dives use a fixed-point camera, a high-precision reference orbit and per-pixel perturbations. An occlusion query checks whether the view has gone flat.
-- [Flight](public/game.js) · The game checks the swept hull as the ship moves and turns. The [vehicle models](public/vehicles.js) use 3D meshes. The [rasterizer](public/rocket.js) caches each pitch for both rendering and collision detection.
+- [Flight](public/game.js) · Dive checks the swept hull as the ship moves and turns. Drop skips hull checks and uses only the rendered image. The [vehicle models](public/vehicles.js) use 3D meshes. The [rasterizer](public/rocket.js) caches each pitch for both rendering and collision detection.
 - [Start screen](public/splash.js) · The camera stays on a boundary point. Two overlapping renders blend as you zoom while the GPU draws the next level in strips.
 - [Music](public/music.js) · Inspired by [Mandelbrot Symphony](https://icefractal.com/mandelbrot-symphony/), the synthesizer samples three orbits under the ship and wings. Repeating cycles sustain tones. Changes in harmonics trigger new voices.
 - [Replay](public/replay.js) · Playback interpolates recorded camera positions at the original precision, so you can scrub at deep magnifications without saving every rendered frame.
@@ -83,7 +91,7 @@ For gameplay changes, include the browser, input method and steps to reproduce t
 
 ## Hosting and rankings
 
-Vercel deploys pushes to `main` to [fractaldiver.com](https://fractaldiver.com/). The Vercel status on each [commit](https://github.com/wiesenthal/fractal-diver/commits/main/) links to its deployment.
+Vercel deploys pushes to `main` to [fractaldiver.com](https://fractaldiver.com/) and [explore.fractaldiver.com](https://explore.fractaldiver.com/). Both hosts use the same files. The Explore host opens straight into free navigation. Local and offline builds use `#explore`. The Vercel status on each [commit](https://github.com/wiesenthal/fractal-diver/commits/main/) links to its deployment.
 
 Vercel serves `public/` and runs [api/scores.js](api/scores.js) as a Node.js function. The frontend has no build step. For an independent deployment, connect a private Vercel Blob store and keep `BLOB_READ_WRITE_TOKEN` on the server. Set the API base in [leaderboard.js](public/leaderboard.js) and the allowed origins in [scores.js](api/scores.js) to match your own host. The optional `SCORES_EXTRA_ORIGIN` variable allows one additional trusted origin.
 
