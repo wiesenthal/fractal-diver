@@ -3,6 +3,21 @@
 // so rewind never needs to guess which branch the player followed.
 const Mandelbrot=(()=>{
   const cap=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const whole=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+  const powers='⁰¹²³⁴⁵⁶⁷⁸⁹';
+  function zoomText(z){
+    // Work in log space for large multipliers, including zooms beyond 2^1024.
+    const log=z*Math.LOG10E*Math.LN2;
+    if(log>=6){
+      let exponent=Math.floor(log);
+      let leading=+(10**(log-exponent)).toFixed(3);
+      if(leading===10){leading=1;exponent++}
+      return leading+' × 10'+String(exponent).replace(/\d/g,d=>powers[d]);
+    }
+    const zoom=2**z;
+    if(zoom>=1000)return whole.format(zoom)+'×';
+    return +(zoom.toFixed(zoom<2?3:zoom<100?2:1))+'×';
+  }
   function camera(aspect){
     return {z:0,x:-7n*(1n<<128n)/10n,y:0n,bits:128,aspect,span:Math.max(2.45,3.55/aspect)};
   }
@@ -115,19 +130,20 @@ const Mandelbrot=(()=>{
     out vec2 uv;
     void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(2.*uv-1.,0.,1.);}`;
   const coloring=`
+    uniform vec3 colors[7];
     vec2 cm(vec2 a,vec2 b){return vec2(a.x*b.x-a.y*b.y,a.y*b.x+a.x*b.y);}
     vec3 palette(vec2 z,vec2 d,int n){
       float smoothN=float(n)+1.-log2(.5*log2(dot(z,z)));
       vec2 norm=cm(z,vec2(d.x,-d.y));
       float shade=dot(norm,vec2(-.53,.848))/max(1.e-24,length(norm));
       float t=fract(.265*log2(1.+.34*smoothN)+.0063*smoothN+.011*max(0.,smoothN-32.)-.137);
-      vec3 c=mix(vec3(.012,.03,.082),vec3(.009,.182,.356),smoothstep(.0,.24,t));
-      c=mix(c,vec3(.012,.66,.76),smoothstep(.23,.44,t));
-      c=mix(c,vec3(.44,1.,.85),smoothstep(.41,.53,t));
-      c=mix(c,vec3(1.,.94,.64),smoothstep(.505,.60,t));
-      c=mix(c,vec3(1.,.341,.096),smoothstep(.58,.70,t));
-      c=mix(c,vec3(.335,.044,.105),smoothstep(.67,.83,t));
-      c=mix(c,vec3(.012,.03,.082),smoothstep(.8,1.,t));
+      vec3 c=mix(colors[0],colors[1],smoothstep(.0,.24,t));
+      c=mix(c,colors[2],smoothstep(.23,.44,t));
+      c=mix(c,colors[3],smoothstep(.41,.53,t));
+      c=mix(c,colors[4],smoothstep(.505,.60,t));
+      c=mix(c,colors[5],smoothstep(.58,.70,t));
+      c=mix(c,colors[6],smoothstep(.67,.83,t));
+      c=mix(c,colors[0],smoothstep(.8,1.,t));
       float light=smoothstep(3.,13.,smoothN);
       return c*(1.+light*(.16*shade-.08+.038*cos(6.283185*smoothN)))+.095*light*pow(max(shade,0.),9.);
     }`;
@@ -207,9 +223,17 @@ const Mandelbrot=(()=>{
       if(max(max(delta.x,delta.y),delta.z)<.039)discard;
       result=vec4(1.);
     }`;
+  const rgb=c=>[c>>16,c>>8&255,c&255];
   function gpu(canvas){
     const gl=canvas.getContext('webgl2',{alpha:true,depth:false,antialias:false,powerPreference:'high-performance'});
     if(!gl)throw Error('No WebGL2');
+    const palettes=[];
+    function setPalette(colors){
+      const values=new Float32Array(colors.flatMap(rgb).map(c=>c/255));
+      for(const [p,location] of palettes){
+        gl.useProgram(p);gl.uniform3fv(location,values);
+      }
+    }
     function program(source){
       const p=gl.createProgram();
       for(const [kind,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,source]]){
@@ -219,6 +243,8 @@ const Mandelbrot=(()=>{
       }
       gl.linkProgram(p);
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+      const palette=gl.getUniformLocation(p,'colors[0]');
+      if(palette)palettes.push([p,palette]);
       return p;
     }
     const paint=program(shader),compare=program(probe);
@@ -272,12 +298,14 @@ const Mandelbrot=(()=>{
       return answer;
     }
     const splash=splashGPU(gl,program,orbit,coloring);
-    return {draw,reset,software:false,splash};
+    return {draw,reset,software:false,splash,setPalette};
   }
-  function cpu(canvas){
+  function cpu(canvas,palette=vehicles.spaceship.colors){
     const ctx=canvas.getContext('2d',{alpha:false});
     let frame;
-    const stops=[[3,8,21],[2,46,91],[0,153,193],[104,255,231],[255,234,145],[253,93,26],[84,11,26],[3,8,21]];
+    let stops;
+    function setPalette(colors){palette=colors;stops=[...colors,colors[0]].map(rgb)}
+    setPalette(palette);
     function draw(c,W,H,test,band){
       const scale=band?1:Math.min(1,Math.sqrt(98000/(W*H))),w=Math.round(W*scale),h=Math.round(H*scale);
       if(!frame||w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;frame=ctx.createImageData(w,h)}
@@ -308,14 +336,18 @@ const Mandelbrot=(()=>{
       for(let i=0;i<data.length;i+=4)if(Math.max(Math.abs(data[i]-data[m]),Math.abs(data[i+1]-data[m+1]),Math.abs(data[i+2]-data[m+2]))>=10)return true;
       return false;
     }
-    const splash=spec=>splashCPU(ctx,cpu,spec);
-    return {draw,reset(){},software:true,splash,get pixels(){return frame.data}};
+    const splash=spec=>splashCPU(ctx,image=>cpu(image,palette),spec);
+    return {draw,reset(){},software:true,splash,setPalette,get pixels(){return frame.data}};
   }
-  function create(canvas){
-    try{return gpu(canvas)}
+  function create(canvas,palette=vehicles.spaceship.colors){
+    try{
+      const renderer=gpu(canvas);
+      renderer.setPalette(palette);
+      return renderer;
+    }
     catch(err){
       console.warn('Mandelbrot CPU fallback',err);
-      const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);return cpu(replacement);
+      const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);return cpu(replacement,palette);
     }
   }
   // Only after impact, choose a frame with visible edges for the score image.
@@ -336,5 +368,5 @@ const Mandelbrot=(()=>{
     });
     return pick;
   }
-  return {camera,advance,pan,pullback,create,highlight,distanceAt,reference};
+  return {camera,advance,pan,pullback,create,highlight,distanceAt,reference,zoomText};
 })();

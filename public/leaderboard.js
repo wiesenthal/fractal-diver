@@ -1,5 +1,6 @@
 'use strict';
-function leaderboards(read,save,meters){
+function leaderboards(read,save,scoreText){
+  const rankNumber=n=>n.toLocaleString('en-US');
   const $=id=>document.getElementById(id);
   const dialog=$('board'),form=$('entry'),name=$('pilot'),message=$('boardStatus');
   const submit=$('submitScore'),hint=$('entryHelp');
@@ -36,8 +37,8 @@ function leaderboards(read,save,meters){
     const label=document.createElement('small');
     label.textContent=run.posted?'Posted':'Projected';
     const world=document.createElement('b'),platform=document.createElement('b');
-    world.textContent='Global #'+meters(globalRank);
-    platform.textContent=title(own)+' #'+meters(rank);
+    world.textContent='Global #'+rankNumber(globalRank);
+    platform.textContent=title(own)+' #'+rankNumber(rank);
     if(qualifies)platform.className='topTen';
     ranking.replaceChildren(label,world,'·',platform);
   }
@@ -64,7 +65,7 @@ function leaderboards(read,save,meters){
     rows.forEach((row,i)=>{
       if(!i||row.score!==rows[i-1].score)rank=i+1;
       const line=document.createElement('li');
-      for(const [tag,value] of [['span',rank],['b',row.name],['strong',meters(row.score)+' m']]){
+      for(const [tag,value] of [['span',rank],['b',row.name],['strong',scoreText(row.score)]]){
         const part=document.createElement(tag);part.textContent=value;line.appendChild(part);
       }
       list.appendChild(line);
@@ -79,7 +80,7 @@ function leaderboards(read,save,meters){
     name.readOnly=posting;
     submit.disabled=posting||(!post&&!!saved);
     submit.textContent=post?'Post':saved?'Saved':'Save';
-    hint.textContent=post?'Post '+meters(run.score)+' m publicly on '+title(own)+'.':
+    hint.textContent=post?'Post '+scoreText(run.score)+' publicly on '+title(own)+'.':
       saved?'Saved on this device for your next score.':'Choose a name before you post a score.';
   }
   name.oninput=showEntry;
@@ -141,6 +142,6 @@ function leaderboards(read,save,meters){
   $('rankRun').onclick=$('bestHud').onclick=()=>show(own);
   return {mobile,start,finish,get open(){return dialog.open},get rank(){
     if(!run?.globalRank)return '';
-    return (run.posted?'Global #':'Projected global #')+meters(run.globalRank);
+    return (run.posted?'Global #':'Projected global #')+rankNumber(run.globalRank);
   }};
 }

@@ -30,13 +30,13 @@ const {webkit}=require('playwright');
         }while(t<1&&document.body.dataset.state==='play');
         aim(innerWidth/2,innerHeight/2);
         await frame();
-        return [document.body.dataset.state,el('extra').textContent,el('depth').textContent,[...sides]];
+        return [document.body.dataset.state,el('measure').textContent,el('depth').textContent,[...sides]];
       },dir);
       console.log(width,height,result);
       assert.equal(result[0],'play');
-      assert.equal(result[1],'14 m/s');
+      assert.equal(result[1],'Zoom');
       assert.ok(result[3].includes('Shield · Outside'));
-      assert.ok(+result[2]>=15 && +result[2]<26);
+      assert.ok(parseFloat(result[2])>=1.11 && parseFloat(result[2])<1.198);
       await p.close();
     }
   }finally{await browser.close()}

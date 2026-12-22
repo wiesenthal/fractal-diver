@@ -26,6 +26,8 @@
 <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
 <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" transform="rotate(25,12,12)"/><path d="M8 17l2.8 1.3"/></symbol>
 <symbol id="share" viewBox="0 0 24 24"><path d="M12 14V2m-4 4 4-4 4 4M7 9H5a1 1 0 0 0-1 1v10c0 1 1 1 1 1h14a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1h-2"/></symbol>
+<symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m17 7-3.1 6.9L7 17l3.1-6.9Z"/><path d="M10.1 10.1 17 7l-3.1 6.9Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.4-1.4 4.9-3.5m4.2-5C15.6 7.4 17 6 19 6h2m-3-3 3 3-3 3"/></symbol>
 </svg>
 <main id="game" aria-label="Fractal Diver">
   <canvas id="set" aria-hidden="true"></canvas>
@@ -33,16 +35,20 @@
   <canvas id="flight" aria-label="Fly through the shield to pick a side. Stay on that side and keep the edge in sight."></canvas>
   <div id="flash"></div>
   <div id="depthHud" class="hud">
-    <div class="label" id="measure">Depth</div>
-    <div class="number"><span id="depth">0</span><span class="unit">m</span></div>
+    <div class="label" id="measure">Zoom</div>
+    <div class="number" id="depth">1×</div>
   </div>
   <button id="bestHud" class="hud" aria-label="Leaderboard">
     <svg class="ico"><use href="#trophy"/></svg>
-    <span><span class="label">Leaderboard</span><span class="number">Best <span id="best">0</span><span class="unit">m</span></span></span>
+    <span><span class="label">Leaderboard</span><span class="number">Best <span id="best">1×</span></span></span>
   </button>
   <nav id="toolbar" aria-label="Game controls">
     <button class="round" id="exit" hidden aria-label="Back to explorer"><svg class="ico"><use href="#close"/></svg></button>
     <button class="round" id="zero" hidden aria-label="Recenter tilt"><svg class="ico"><use href="#aim"/></svg></button>
+    <button id="chooseRide" aria-haspopup="dialog" aria-controls="rides" title="Choose a vehicle">
+      <canvas width="160" height="160" aria-hidden="true"></canvas><span>Spaceship</span>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
     <button class="round" id="audio" aria-label="Sound off" title="Music (M)"><svg class="ico"><use href="#muted"/></svg></button>
     <button class="round" id="full" aria-label="Enter full screen" title="Full screen (F)"><svg class="ico"><use href="#expand"/></svg></button>
     <button class="round" id="pauseBtn" title="Pause (Esc)" aria-label="Pause"><svg class="ico"><use href="#pause"/></svg></button>
@@ -89,11 +95,28 @@
       <span class="touch"><svg class="ico"><use href="#finger"/></svg><span id="touchCopy">Drag to steer</span></span>
       <span class="touch"><svg class="ico"><use href="#speed"/></svg>Two fingers to boost</span>
     </div>
+    <div class="homeLinks" role="navigation" aria-label="More from Fractal Diver">
+      <a id="exploreLink" href="#explore"><svg class="ico" aria-hidden="true"><use href="#compass"/></svg>Explore</a>
+      <a id="battleLink" href="https://battle.fractaldiver.com/" target="_blank" rel="noopener noreferrer" aria-label="Battle (opens in a new tab)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15 3 3l.6 4.3L13 17m0 2 6-6m-3 3 5 5M9 9l7.7-5.4L21 3l-.6 4.3-5.2 5.2M8 16l-5 5m2-8 6 6m-2-4 2-2"/></svg>Battle</a>
+      <a id="githubLink" href="https://github.com/wiesenthal/fractal-diver" target="_blank" rel="noopener noreferrer" aria-label="Fractal Diver on GitHub (opens in a new tab)">GitHub<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6.5 6H18v11.5"/></svg></a>
+    </div>
   </section>
-  <div id="speedHud" class="hud">
-    <svg class="ico"><use href="#speed"/></svg>
-    <span id="zone"></span><span id="rate">0</span><span id="extra"></span>
-  </div>
+  <section id="explorer" aria-label="Explore the Mandelbrot set">
+    <button id="exploreBack" title="Main menu (Esc)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Menu</button>
+    <div class="exploreDock">
+      <div id="exploreHint">Drag to pan <span>·</span> <span id="zoomHint">Scroll to zoom</span> <span>·</span> <span id="stopHint">Click to stop</span></div>
+      <div class="exploreControls" role="group" aria-label="Explore controls">
+        <button id="newView" title="Jump to another part of the set"><svg class="ico" aria-hidden="true"><use href="#shuffle"/></svg>New view</button>
+        <div class="zoomControls">
+          <button id="zoomOut" aria-label="Zoom out" title="Zoom out (−)"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <span id="zoomLevel" aria-label="Magnification">1×</span>
+          <button id="zoomIn" aria-label="Zoom in" title="Zoom in (+)"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+        </div>
+        <button id="resetView" aria-label="Reset view" title="Reset view (R)"><svg class="ico" aria-hidden="true"><use href="#again"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <div id="zone" class="hud"></div>
   <div id="notice" role="status"></div>
   <div id="badge"><i></i><span>Replay</span><button id="skip" aria-label="Stop replay"><svg class="ico"><use href="#close"/></svg></button></div>
   <section id="player" aria-label="Replay controls" hidden>
@@ -113,8 +136,7 @@
         <svg class="ico" viewBox="0 0 24 24"><path d="m15 2 4 4-4 4M19 6H7a5 5 0 0 0-5 5v2m7 9-4-4 4-4M5 18h12a5 5 0 0 0 5-5v-2"/></svg>
       </button>
       <button id="showRocket" aria-label="Show rocket" aria-pressed="true" title="Show rocket">
-        <svg class="ico" viewBox="0 0 24 24"><path d="m12 2 9.5 18-9.5-4-9.5 4Z" fill="currentColor" stroke="none"/><path d="M12 19v3"/></svg>
-        <span>Rocket</span>
+        <canvas width="160" height="160" aria-hidden="true"></canvas><span>Ship</span>
       </button>
     </div>
   </section>
@@ -122,7 +144,7 @@
     <div class="panel">
       <div class="label" id="status"></div>
       <h2 id="resultTitle"></h2>
-      <div id="runStats"><span id="finalDepth"></span><span class="unit">m</span></div>
+      <div id="runStats"><span id="finalDepth"></span></div>
       <div id="message"></div>
       <div id="ranking" role="status"></div>
       <div id="actions">
@@ -135,6 +157,10 @@
       <button id="homeBtn" class="quiet">Main menu</button>
     </div>
   </section>
+  <dialog id="rides" aria-labelledby="rideTitle">
+    <header><h2 id="rideTitle">Choose your ride</h2><button class="round" id="closeRides" aria-label="Close vehicle picker"><svg class="ico"><use href="#close"/></svg></button></header>
+    <div id="rideList"></div>
+  </dialog>
   <dialog id="board" aria-labelledby="boardTitle">
     <header><h2 id="boardTitle">Leaderboard</h2><button class="round" id="closeBoard" aria-label="Close leaderboard"><svg class="ico"><use href="#close"/></svg></button></header>
     <div id="platforms" role="group" aria-label="Scoreboard">
@@ -151,6 +177,7 @@
   </dialog>
   <div id="announce" role="status" aria-live="polite"></div>
 </main>
+<script src="vehicles.js"></script>
 <script src="rocket.js"></script>
 <script src="cursor.js"></script>
 <script src="mandelbrot.js"></script>
@@ -159,6 +186,7 @@
 <script src="leaderboard.js"></script>
 <script src="music.js"></script>
 <script src="replay.js"></script>
+<script src="explore.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

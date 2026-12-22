@@ -7,13 +7,13 @@
     "@vercel/blob": "3.0.0"
   },
   "license": "MIT",
-  "description": "Steer a rocket along the edge of the Mandelbrot set.",
+  "description": "Explore the Mandelbrot set or fly along its edge.",
   "homepage": "https://fractaldiver.com/",
   "repository": "github:wiesenthal/fractal-diver",
   "scripts": {
     "start": "python3 -m http.server 8000 --directory public --bind 127.0.0.1",
     "test": "node tests/pullback.cjs && node tests/music.cjs",
-    "test:browser": "node tests/smoke.cjs && node tests/smoke.cjs webkit && node tests/replay.cjs && node tests/leaderboards.cjs"
+    "test:browser": "node tests/smoke.cjs && node tests/smoke.cjs webkit && node tests/replay.cjs && node tests/leaderboards.cjs && node tests/explore.cjs && node tests/vehicles.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.1"

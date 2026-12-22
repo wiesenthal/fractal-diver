@@ -210,8 +210,8 @@ function fractalMusic(ctx){
     if(ax||ay){cam={...cam};Mandelbrot.pan(cam,ax,ay)}
     const shape=analysis.listen(cam,w,h,time);
     const now=ctx.currentTime;
-    // Each doubling is 100 m. Change register in the first few hundred
-    // meters, then keep sweeping through the partials at any depth.
+    // Change register in the first few doublings, then keep sweeping
+    // through the partials at any depth.
     const z=Math.max(0,cam.z-.28),dive=-Math.expm1(-z/5);
     const light=Math.min(1,shape.spread*1.18+.35*dive+(boost?.2:0));
     wet.gain.setTargetAtTime(.32+.61*dive,now,.38);

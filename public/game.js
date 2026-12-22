@@ -4,15 +4,19 @@
   const cap=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
   const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const surface=$('flight');
-  const display=diveCursor(surface);
   const keyAudio='fractalDiving.audio';
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   function save(k,v){try{localStorage.setItem(k,String(v))}catch{}}
+  const savedRide=read('fractalDiver.vehicle');
+  let ride=Object.hasOwn(vehicles,savedRide)?savedRide:'spaceship';
+  const display=diveCursor(surface,ride);
   // Keep the existing ship record, even on devices with a higher old Zoom score.
   const keyBest='fractalDiving.hard.best.v2';
   let record=Math.max(0,Number(read(keyBest))||0);
-  const meters=n=>Math.floor(n).toLocaleString('en-US');
-  $('best').textContent=meters(record);
+  // The boards and old personal bests encode log2(zoom) in hundredths.
+  // Use the same precision everywhere a score is shown, even during replay.
+  const scoreText=n=>Mandelbrot.zoomText(Math.floor(n)/100);
+  $('best').textContent=scoreText(record);
   let sound=read(keyAudio)!=='0',context,music;
   const phoneAudio=window.webkit?.messageHandlers?.gameAudio;
   const ios=phoneAudio||/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -52,6 +56,10 @@
   }
   function toggleSound(){
     sound=!sound;save(keyAudio,+sound);
+    if(state==='explore'){
+      if(sound)wakeExplorer();else quietExplorer();
+      soundIcon();return;
+    }
     if(sound&&(state==='play'||state==='replay'))armAudio();
     else audioSession(false);
     soundIcon();
@@ -74,8 +82,8 @@
   }
   const tilt=motionInput(notice);
   const mouse=flightMouse(surface,pause);
-  const boards=leaderboards(read,save,meters);
-  // The leaderboard checks distance per simulation second. Keep real time
+  const boards=leaderboards(read,save,scoreText);
+  // The leaderboard checks zoom against simulation time. Keep real time
   // for controls and replay, and advance the dive clock with the camera.
   let diveTime=0;
   function diveRate(depth){
@@ -87,11 +95,54 @@
     $('replay').classList.add('primary');
   }
   const share=sharing(t=>$('feedback').textContent=t,()=>sound&&music?.track());
+  const modalOpen=()=>boards.open||$('rides').open;
   const backdrop={time:0,x:0,y:0,aimX:0,aimY:0,view:null};
+  let explorer,exploreAudio=false,quietTimer;
+  function quietExplorer(){
+    clearTimeout(quietTimer);
+    if(exploreAudio){music?.play(false);audioSession(false);exploreAudio=false}
+  }
+  function wakeExplorer(){
+    if(sound&&!exploreAudio){
+      armAudio();
+      if(music){music.play(true);exploreAudio=true}
+    }
+    if(!raf)last=performance.now();
+    schedule();
+  }
+  function openExplorer(){
+    if(state!=='home'||starting||modalOpen())return;
+    display.clear();mandel.reset();
+    explorer=fractalExplorer(surface,w,h,wakeExplorer);
+    changeState('explore');
+    $('announce').textContent='Explore the Mandelbrot set. '+$('exploreHint').textContent;
+  }
+  function leaveExplorer(){
+    if(state!=='explore')return;
+    if(window.history.state?.fromMenu)window.history.back();
+    else{
+      window.history.replaceState(null,'',location.pathname+location.search);
+      home();
+    }
+  }
+  function syncExplorer(){
+    if(location.hash==='#explore')openExplorer();
+    else if(state==='explore')home();
+  }
+  window.addEventListener('hashchange',syncExplorer);
+  $('exploreLink').onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+    e.preventDefault();
+    if(starting)return;
+    window.history.pushState({fromMenu:true},'','#explore');
+    openExplorer();
+  };
+  $('exploreBack').onclick=leaveExplorer;
   function changeState(s){
     if(state==='home')releaseView();
+    if(state==='explore'){quietExplorer();explorer.close();explorer=null}
     body.dataset.state=state=s;dirty=true;
-    if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();
+    if(document.activeElement?.matches('button,a'))document.activeElement.blur();
     if(s==='play')mouse.begin();
     else{
       mouse.end();resetControls();tilt.stop();notice('');
@@ -101,11 +152,11 @@
       $('status').textContent=pause?'Fractal Diver':cause;
       $('rankRun').hidden=pause;
       $('resultTitle').textContent=pause?'Paused':'Crashed';
-      $('finalDepth').textContent=meters(points);
-      $('message').textContent=magnification(cam.z)+'  ·  '+(!pause&&high?'New best!':'Best '+meters(record)+' m');
+      $('finalDepth').textContent=scoreText(points);
+      $('message').textContent=elapsed.toFixed(1)+' s  ·  '+(!pause&&high?'New best!':'Best '+scoreText(record));
       $('next').querySelector('span').textContent=pause?'Resume':'Dive again';
       $('next').querySelector('use').setAttribute('href',pause?'#play':'#again');
-      $('announce').textContent=(pause?'Paused':cause)+' at '+meters(points)+' m. '+$('message').textContent;
+      $('announce').textContent=(pause?'Paused':cause)+' at '+scoreText(points)+'. '+$('message').textContent;
     }
     if(s==='rewind')music?.impact();
     else music?.play(sound&&(s==='play'||(s==='replay'&&!player.paused)));
@@ -122,6 +173,7 @@
     if(!W||!H)return;
     if(w&&state==='play'&&(w>h)!==(W>H))pause();
     w=W;h=H;u=Math.min(w,h);
+    explorer?.resize(w,h);
     if(state==='play'||state==='paused'){
       cam.aspect=w/h;cam.span=initialCamera().span;
       flat=0;mandel.reset();
@@ -137,9 +189,6 @@
     c.span=4*3.55/Math.min(1,c.aspect);
     return c;
   }
-  function magnification(z){
-    return z<10?(2**z).toFixed(z<5?1:0)+'×':z<20?meters(2**z)+'×':'2^'+z.toFixed(1)+'×';
-  }
   function setText(id,value){
     if($(id).textContent!==value)$(id).textContent=value;
   }
@@ -150,9 +199,7 @@
     if(body.dataset.side!==color)body.dataset.side=color;
   }
   function score(){
-    setText('depth',meters(points));
-    setText('rate',magnification(cam.z));
-    setText('extra',Math.round(velocity*100)+' m/s');
+    setText('depth',scoreText(points));
   }
   async function start(resuming=false){
     if(starting||watching)return;
@@ -178,6 +225,9 @@
     $('announce').textContent=resuming?'Resumed':$('rules').innerText;
   }
   function pause(){
+    if(state==='explore'){
+      explorer.cancel();quietExplorer();schedule();return;
+    }
     if(state!=='play')return;
     changeState('paused');
   }
@@ -198,7 +248,7 @@
       cause=reason;
       boards.finish(Math.floor(points),diveTime,inside);
       high=Math.floor(points)>record;
-      if(high){record=Math.floor(points);save(keyBest,record);$('best').textContent=meters(record)}
+      if(high){record=Math.floor(points);save(keyBest,record);$('best').textContent=scoreText(record)}
     }
     reverse=0;
     changeState('rewind');
@@ -359,8 +409,8 @@
     return mandel.draw(c,Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)),test);
   }
   function aimBackdrop(e){
-    if(state!=='home'||lowMotion.matches||boards.open||!e.isPrimary)return;
-    if(e.pointerType!=='mouse'&&e.target.closest('button'))return;
+    if(state!=='home'||lowMotion.matches||modalOpen()||!e.isPrimary)return;
+    if(e.pointerType!=='mouse'&&e.target.closest('button,a'))return;
     backdrop.aimX=cap(2*e.clientX/w-1,-1,1);
     backdrop.aimY=cap(2*e.clientY/h-1,-1,1);
   }
@@ -402,7 +452,7 @@
     zone(warning);
     if(body.hasAttribute('data-aiming')){
       $('depthHud').classList.toggle('dim',ship.y<145&&ship.x<200);
-      $('speedHud').classList.toggle('dim',ship.y>h-134&&Math.abs(ship.x-w*.5)<145);
+      $('zone').classList.toggle('dim',ship.y>h-134&&Math.abs(ship.x-w*.5)<145);
       $('toolbar').classList.toggle('dim',ship.y<122&&ship.x>w-235);
     }
     display.draw(ship,time,fast,lowMotion.matches||s==='paused'||player.paused,moveX,moveY,warning);
@@ -432,7 +482,7 @@
     }
     const candidates=[.21,.4,.59,.74,.87].map(t=>frameAt(t*end));
     const shot=candidates[Mandelbrot.highlight(candidates.map(f=>f.c))];
-    const info={side:lastFrame.inside?'Inside':'Outside',score:meters(lastFrame.points)+' m',sub:magnification(cam.z)+'  ·  '+end.toFixed(1)+' s',rank:()=>boards.rank};
+    const info={side:lastFrame.inside?'Inside':'Outside',score:scoreText(lastFrame.points),sub:end.toFixed(1)+' s',rank:()=>boards.rank};
     display.reset();load(shot);drawActive('play',false);
     share.makeCard($('set'),info);load(lastFrame);
   }
@@ -446,7 +496,19 @@
     if(noticeEnd>0&&clock>noticeEnd){noticeEnd=0;$('notice').classList.remove('show')}
     if(state==='home'||(state==='play'&&!locked))display.prepare();
     if(state==='home'){
-      if(dirty||(!lowMotion.matches&&!boards.open))preview(dt);
+      if(dirty||(!lowMotion.matches&&!modalOpen()))preview(dt);
+    }else if(state==='explore'){
+      const moving=explorer.step(dt);
+      const c=explorer.camera;
+      // Supersample the last frame, then let the GPU idle until new input.
+      const stillDpr=Math.min(Math.max(2,dpr),Math.sqrt(8500000/(w*h)));
+      drawSet(c,false,moving||explorer.dragging?1:stillDpr/dpr);
+      if(exploreAudio){
+        clearTimeout(quietTimer);
+        music.update(c,w,h,false,false,clock);
+        if(!moving)quietTimer=setTimeout(quietExplorer,800);
+      }
+      if(moving)schedule();
     }else if(state==='play'){
       steer(dt);
       if(state==='play')drawActive('play',true);
@@ -470,7 +532,7 @@
       load(history[playIndex]);score();
       drawActive('play',false);
       $('badge').querySelector('span').textContent='Making video  '+Math.floor(100*playTime/(history.at(-1).time+2.35))+'%';
-      share.compose($('set'),{score:meters(points)+' m',sub:locked?(inside?'Inside':'Outside')+' · '+magnification(cam.z):'Shield'});
+      share.compose($('set'),{score:scoreText(points),sub:locked?(inside?'Inside':'Outside'):'Shield'});
       if(playIndex===history.length-1)crash();
     }else if(state==='rewind'){
       reverse+=dt;
@@ -479,7 +541,7 @@
       videoTick=tick;drawRewind();
       if(recording){
         $('badge').querySelector('span').textContent='Making video  '+Math.min(100,Math.floor(100*(elapsed+reverse)/(elapsed+2.35)))+'%';
-        share.compose($('set'),{score:meters(history.at(-1).points)+' m',sub:cause},reverse>=1.23);
+        share.compose($('set'),{score:scoreText(history.at(-1).points),sub:cause},reverse>=1.23);
       }
       if(reverse>=(recording?2.35:1.46)){
         if(!watching)poster();
@@ -488,7 +550,7 @@
     }else if(state==='over'&&dirty)drawRewind();
     dirty=false;
     if(player.active&&player.paused)return;
-    if(['play','replay','rewind'].includes(state)||(state==='home'&&!lowMotion.matches&&!boards.open))schedule();
+    if(['play','replay','rewind'].includes(state)||(state==='home'&&!lowMotion.matches&&!modalOpen()))schedule();
   }
   function fullIcon(){
     const isFull=!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -513,8 +575,15 @@
   for(const btn of document.querySelectorAll('button'))btn.addEventListener('click',e=>{if(e.detail)btn.blur()});
   const steering=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
   window.addEventListener('keydown',e=>{
-    if(boards.open||e.metaKey||e.altKey||e.ctrlKey)return;
+    if(modalOpen()||e.metaKey||e.altKey||e.ctrlKey)return;
     const k=e.code;
+    if(state==='explore'){
+      if(k==='Escape')leaveExplorer();
+      else if(k==='KeyM'&&!e.repeat)toggleSound();
+      else if(k==='KeyF'&&!e.repeat&&!$('full').hidden)fullscreen();
+      else explorer.key(e);
+      return;
+    }
     if(watching){
       if(k==='Escape')finish(true);
       else if(player.active)player.key(e);
@@ -532,7 +601,7 @@
       if(state==='play')pause();else if(state==='paused')resume();
     }
     if(k==='Space'||k==='Enter'){
-      if(e.target instanceof HTMLButtonElement)return;
+      if(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement)return;
       e.preventDefault();action();
     }
   });
@@ -564,9 +633,15 @@
   });
   window.addEventListener('resize',measure);
   lowMotion.addEventListener('change',()=>{releaseBackdrop();dirty=true;schedule()});
-  mandel=Mandelbrot.create($('set'));
+  mandel=Mandelbrot.create($('set'),vehicles[ride].colors);
+  vehiclePicker(display,ride,id=>{
+    ride=id;save('fractalDiver.vehicle',id);
+    mandel.setPalette(vehicles[id].colors);
+    releaseView();dirty=true;
+  },()=>{last=performance.now();schedule()});
   $('set').addEventListener('webglcontextlost',e=>{e.preventDefault();pause()});
-  $('set').addEventListener('webglcontextrestored',()=>{mandel=Mandelbrot.create($('set'));releaseView();dirty=true;schedule()});
+  $('set').addEventListener('webglcontextrestored',()=>{mandel=Mandelbrot.create($('set'),vehicles[ride].colors);releaseView();dirty=true;schedule()});
   measure();
+  syncExplorer();
   started=true;last=performance.now();frame(last);
 })();

@@ -68,7 +68,10 @@ const {webkit}=require('playwright');
         await p.tap('#skip');
         await p.waitForSelector('[data-state="over"] #rankRun');
       }
+      const scoreText=await p.textContent('#finalDepth');
+      assert.match(scoreText,/×$/);
       await p.click('#rankRun');
+      assert.ok((await p.textContent('#entryHelp')).includes(scoreText));
       const tab=platform=>'[data-board="'+platform+'"]';
       assert.equal(await p.getAttribute(tab(type),'aria-pressed'),'true');
       await p.click(tab(other));
@@ -82,6 +85,7 @@ const {webkit}=require('playwright');
       await p.click('#submitScore');
       await p.waitForSelector('#leaders li');
       assert.equal(await p.textContent('#leaders b'),'Pilot 123');
+      assert.equal(await p.textContent('#leaders strong'),scoreText);
       assert.equal(await p.textContent('#submitScore'),'Saved');
       assert.equal(submissions,1);
       assert.equal(await p.textContent('#ranking b'),'Global #40');
