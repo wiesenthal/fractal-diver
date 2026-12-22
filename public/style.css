@@ -13,7 +13,13 @@ button:active{transform:scale(.965)}
 [data-state=home] #shade:before{opacity:1}
 [data-state=home] #flight{visibility:hidden}
 #flight{z-index:-3;touch-action:none}
-[data-relative] #flight,[data-aiming] #flight{cursor:none}
+#needle{
+  position:absolute;left:0;top:0;pointer-events:none;z-index:-4;border-radius:2px;
+  background:repeating-linear-gradient(-55deg,#ff2849bd 0 5px,#870e2b96 5px 9px);
+  box-shadow:0 0 0 1px #ff6c78,0 0 6px #f30030,0 0 0 2px #450722
+}
+body:not([data-state=play],[data-state=replay]) #needle{display:none}
+[data-relative] #flight,[data-mode=dive][data-aiming] #flight{cursor:none}
 #flash{z-index:-2;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 25%,#ff592188)}
 #flash.impact{animation:impact .48s ease-out}
 @keyframes impact {0%{opacity:1}100%{opacity:0}}
@@ -320,6 +326,7 @@ body:has(#player:not([hidden])) #badge i{background:var(--mint)}
 #replaySpeed option{background:#05172b}
 .speedChoice svg{pointer-events:none;position:absolute;right:5px;width:11px;stroke:currentColor;stroke-width:1.8;fill:none}
 #showRocket{padding:0 12px 0 9px;gap:4px}
+[data-mode=drop] #showRocket{display:none}
 @media(max-width:480px){
   #player{padding:0 10px 10px}
   .transport{gap:3px;font-size:.9rem}

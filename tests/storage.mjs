@@ -45,12 +45,12 @@ try{
  console.log('PASS combined global standings, ties, position #28 outside top 25, improvement and public cutoff');
  console.log('PASS private test boards, ranking, personal best, concurrent updates, cross-board and invalid submissions');
  const dropTicket=async board=>(await invoke(board,'start',null,200,'drop')).ticket;
- const sample={...body,ticket:await dropTicket('desktop'),score:323};
+ const sample={...body,ticket:await dropTicket('desktop'),score:465};
  await invoke('desktop','board',sample,400);
  await invoke('desktop','board',sample,200,'drop');
  await invoke('mobile','board',{...body,score:142,ticket:await dropTicket('mobile')},200,'drop');
- assert.deepEqual(await invoke('desktop','ranks',null,200,'drop'),{scores:[323],global:[323]});
- assert.deepEqual(await invoke('mobile','ranks',null,200,'drop'),{scores:[142],global:[323]});
+ assert.deepEqual(await invoke('desktop','ranks',null,200,'drop'),{scores:[465],global:[465]});
+ assert.deepEqual(await invoke('mobile','ranks',null,200,'drop'),{scores:[142],global:[465]});
  assert.equal((await invoke('desktop','ranks')).scores.length,26);
  console.log('PASS Drop rankings, higher speed, separate records and tickets across modes');
 }finally{

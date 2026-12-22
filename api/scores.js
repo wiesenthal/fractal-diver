@@ -103,7 +103,7 @@ export default async function scores(req,res){
       return fail(400,'Score session expired. Play again to post.');
     // Reject implausible runs using elapsed server time, the slow opening
     // and an upper bound on cruise acceleration even with continuous boost.
-    const speed=drop?1.6:1;
+    const speed=drop?2:1;
     const maxRate=(2.5+1.7*(1-Math.exp(-score*.00021)))*280*speed;
     if(!Number.isSafeInteger(score)||score<1||!Number.isFinite(time)||time<2||time>age+3||
        score>30+maxRate*(time-2)||score<26+Math.max(0,time-2.72)*249*speed)

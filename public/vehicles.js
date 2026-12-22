@@ -14,8 +14,8 @@ const vehicles={
     colors:[0x020e2a,0x00337c,0x0077bb,0x3dd6d6,0xffeb83,0xf29123,0x763619]},
   plane:{name:'Plane',accent:'#8ed9ff',trail:'#91caff',engine:[8,19,0],pitch:.9,
     colors:[0x070f28,0x1c3692,0x427df1,0x83e3ff,0xf9fcff,0xff8292,0x512173]},
-  boat:{name:'Boat',accent:'#ff9dbe',trail:'#ff87ad',engine:[8,24,0],pitch:.86,
-    colors:[0x090c25,0x14355f,0x168fa6,0x8ee9e0,0xffdf9f,0xff6897,0x8f285d]}
+  boat:{name:'Pirate Ship',accent:'#ffdb89',trail:'#ff7556',engine:[8,23,-3],pitch:.94,previewBank:-.95,
+    colors:[0x031026,0x073852,0x058999,0xffdb89,0xfff3cb,0xf03d26,0x580d20]}
 };
 
 function buildVehicle(kind,face,body){
@@ -153,23 +153,65 @@ function buildVehicle(kind,face,body){
     body(0,[[-25,3,0,0],[-18,5,3.5,3,glass],[-13,5,4,4,ink],[-11,5,4,4,ice],
       [-4,5,3,3,glass],[1,5,0,0,cobalt]],8);
   }else if(kind==='boat'){
-    // Twin stepped hulls, a raised deck and a wraparound windscreen.
-    const rose=0xf15b89,wine=0x9d2755,foam=0xffdae3;
-    both((v,s)=>{
-      body(11*s,[[-30,1,0,0],[-14,0,3.7,4,foam],[-4,0,5,5,rose],[14,0,5,5,pearl],
-        [22,0,4,4,wine],[22,0,0,0,ink]],8);
-      face(rose,v(0,-35,1),v(14,-8,3),v(14,18,3),v(0,20,6));
-      face(pearl,v(0,-35,2),v(10,-10,5),v(2,-5,8));
-      spar(v(13,-8,5),v(13,19,5),1.6,1.1,rose);
-      spar(v(9,-13,5),v(12,11,6),.9,.8,foam);
-      body(8*s,[[13,3,0,0],[17,3,4,4,titanium],[24,0,4,4,ink],[25,0,2,2,steel]],8);
+    const oak=0x984323,deck=0xcc7536,keel=0x411b19,gold=0xffc456,bone=0xfff1c8;
+    const tar=0x080f1c,fold=0x263953,scarlet=0xe42025;
+    // The high stern and its gold-framed windows come into view at speed.
+    const hull=[[-29,0,2],[-17,11,1],[0,16,0],[14,15,1],[21,14,4],[26,13,5]];
+    both(v=>{
+      for(let i=1;i<hull.length;i++){
+        const [y,w,z]=hull[i-1],[Y,W,Z]=hull[i];
+        face(keel,v(w,y,z),v(W,Y,Z),v(W*.7,Y,-7),v(w*.7,y,-7));
+        face(i%2?deck:oak,v(0,y,z),v(w,y,z),v(W,Y,Z),v(0,Y,Z));
+        spar(v(w,y,z),v(W,Y,Z),1.3,1.3,gold);
+        spar(v(w*.85,y,-3),v(W*.85,Y,-3),1,1,amber);
+      }
+      face(keel,v(0,26,5),v(13,26,5),v(9,26,-7),v(0,26,-8));
+      face(tar,v(0,26.2,3),v(12,26.2,3),v(10,26.2,-3),v(0,26.2,-3));
+      for(const x of [1,6])face(gold,v(x,26.5,2),v(x+3,26.5,2),v(x+3,26.5,-2),v(x,26.5,-2));
+      spar(v(0,26,5),v(13,26,5),1.4,1.4,gold);
+      spar(v(0,26,-4),v(10,26,-4),1,1,gold);
+      spar(v(0,16,3),v(14,16,3),1.4,1.4,gold);
+      face(keel,v(0,18,4),v(12,18,4),v(12,24,5),v(0,24,5));
+      for(const x of [1,6])face(amber,v(x,20,5),v(x+3,20,5),v(x+3,23,6),v(x,23,6));
+      for(const y of [-12,-4,4,12])spar(v(12,y),v(18,y,-1),1.8,1.1,tar);
+      spar(v(11,20,5),v(12,26,6),1.5,1.7,scarlet);
+      spar(v(10,25,6),v(11,25,8),1.6,1,bone);
+      spar(v(0,-34,6),v(13,-23,19),.5,.4,bone);
+      spar(v(13,-23,19),v(22,-5,19),.5,.5,gold);
+      spar(v(22,-5,19),v(13,22,5),.65,.45,bone);
     });
-    body(0,[[-33,1,0,0],[-11,3,10,4,rose],[-8,4,11,4,pearl],
-      [13,3,11,4,steel],[19,3,11,3,ink],[19,3,0,0,titanium]],8);
-    body(0,[[-11,6,0,0],[-6,7,8,3,ink],[-1,8,9,5,glass],[1,8,9,5,ice],
-      [7,8,8,5,pearl],[12,7,7,3,rose],[14,5,6,1,ink]],8);
-    spar([0,-30,3],[0,-9,7],.45,1.6,foam);
-    for(let i=0;i<3;i++)spar([-5,11+i*2,11-i*1.6],[5,11+i*2,11-i*1.6],.7,.7,ink);
+    spar([0,-24,2],[0,-35,6],1.8,.6,bone);
+    // Square sails are raked forward so their faces read even from overhead.
+    function sail(y,z,w,h){
+      both(v=>{
+        const a=v(0,y,z),b=v(w*.56,y,z),c=v(w*.93,y,z);
+        const d=v(w,y+h+2,z-h-1),e=v(w*.55,y+h,z-h),f=v(0,y+h,z-h);
+        const crease=v(w*.72,y+h*.46-2,z-h*.46+1),hem=v(w*.81,y+h*.4,z-h*.5);
+        face(tar,a,b,e,f);face(fold,b,c,crease);face(ink,b,crease,e);
+        face(tar,c,hem,crease);face(fold,hem,d,crease);face(titanium,d,e,crease);
+        spar(a,v(w+1,y,z),1.2,.8,gold);
+        spar(c,hem,1,.65,bone);spar(hem,d,.65,1,bone);
+        spar(f,e,.85,.7,gold);spar(e,d,.7,.9,gold);
+      });
+    }
+    sail(-23,19,16,12);
+    sail(-5,19,22,16);
+    // The skull and crossed bones sit on the mainsail in model space.
+    both(v=>{
+      const flag=(x,y,lift=.5)=>v(x,y+.8,14-y+lift-.8);
+      face(hot,flag(0,-5.6),flag(4,-5.6),flag(7,-3.3),flag(0,-3.3));
+      face(hot,flag(0,-3.3),flag(7,-3.3),flag(6.6,.7),flag(0,2.5));
+      face(hot,flag(0,0),flag(4,0),flag(3.7,4),flag(0,4));
+      face(tar,flag(.9,-1.8,1),flag(5.3,-3,1),flag(4.5,.2,1),flag(1.6,.7,1));
+      face(tar,flag(0,.6,1),flag(1.2,2.4,1),flag(0,2.4,1));
+      face(hot,flag(9,3),flag(9,5),flag(-9,10),flag(-9,8));
+      for(const y of [4,9])face(hot,flag(8,y),flag(10,y-1.6),flag(11,y),flag(10,y+1.6));
+    });
+    // A forked pennant at the masthead.
+    spar([0,-5,17],[0,-9,28],1.4,.8,gold);
+    face(scarlet,[0,-9,28],[9,-10,29],[10,-6,24],[0,-6,23]);
+    face(0xff3b27,[9,-10,29],[19,-8,28],[14,-6,25],[10,-6,24]);
+    face(scarlet,[10,-6,24],[14,-6,25],[19,-3,22]);
   }
 }
 
@@ -203,7 +245,7 @@ function vehiclePicker(display,initial,select,refresh){
     button.querySelector('span').textContent=name;
     button.setAttribute('aria-label','Choose a vehicle. Current selection is '+name);
     replay.querySelector('span').textContent=current==='spaceship'?'Ship':name;
-    replay.title='Show '+current;
+    replay.title='Show '+name.toLowerCase();
     replay.setAttribute('aria-label',replay.title);
     for(const parent of [button,replay])thumbnail(parent.querySelector('canvas'),current);
     for(const item of list.children)item.setAttribute('aria-pressed',String(item.dataset.id===current));

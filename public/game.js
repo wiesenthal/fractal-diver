@@ -9,10 +9,13 @@
   function save(k,v){try{localStorage.setItem(k,String(v))}catch{}}
   const exploreHost=location.hostname==='explore.fractaldiver.com';
   const mainHost=['fractaldiver.com','www.fractaldiver.com','fractal-diver.vercel.app'].includes(location.hostname);
+  const linkedRide=new URLSearchParams(location.search).get('icon');
   const savedRide=exploreHost?new URLSearchParams(location.hash.slice(1)).get('theme'):read('fractalDiver.vehicle');
-  let ride=Object.hasOwn(vehicles,savedRide)?savedRide:'bug';
+  let ride=[linkedRide,savedRide].find(id=>Object.hasOwn(vehicles,id))??'bug';
   const display=diveCursor(surface,ride);
   let drop=false,keyBest,record;
+  // Share the selected icon and mode, leaving unrelated query parameters local.
+  const gameLink=()=>'https://fractaldiver.com/?icon='+ride+(drop?'#drop':'');
   // The boards and old personal bests encode log2(zoom) in hundredths.
   // Use the same precision everywhere a score is shown, even during replay.
   const scoreText=n=>Mandelbrot.zoomText(Math.floor(n)/100);
@@ -67,6 +70,8 @@
   soundIcon();
   const held=new Set(),touches=new Map(),body=document.body;
   const approachSpeed=.14,approachSeconds=2,rampSeconds=.6;
+  const impactHold=.09,pullbackSeconds=1.5,zoomOutEnd=impactHold+pullbackSeconds;
+  const rewindEnd=zoomOutEnd+.22,videoEnd=zoomOutEnd+1.11;
   let w,h,u,dpr,mandel,started=false,dirty=true,last=0,raf=0;
   let elapsed=0,velocity=0,boost=0,fast=false,high=false,points=0;
   let state='home',mouseHeld=false,hand=null,clock=0;
@@ -82,7 +87,7 @@
   const tilt=motionInput(notice);
   const mouse=flightMouse(surface,pause);
   const boards=leaderboards(read,save,scoreText,()=>drop);
-  const dropSpeed=1.6;
+  const dropSpeed=2;
   function chooseMode(isDrop){
     if(state!=='home'||starting)return;
     drop=isDrop;
@@ -90,7 +95,7 @@
     $('diveMode').setAttribute('aria-pressed',!drop);
     $('dropMode').setAttribute('aria-pressed',drop);
     const [first,second]=drop
-      ?['Cross the edge freely at '+dropSpeed+'× speed.','One solid color ends your drop.']
+      ?['Cross the edge freely at '+dropSpeed+'× speed.','Avoid solid color and the red zone.']
       :['Pick a side before the shield drops.','Stay there and keep the edge in sight.'];
     $('rules').replaceChildren(first,document.createElement('br'),second);
     surface.setAttribute('aria-label',first+' '+second);
@@ -144,17 +149,20 @@
   }
   function leaveExplorer(){
     if(state!=='explore')return;
-    if(exploreHost){location.assign('https://fractaldiver.com/');return}
+    if(exploreHost){location.assign(gameLink());return}
     if(window.history.state?.fromMenu)window.history.back();
     else{
       window.history.replaceState(null,'',location.pathname+location.search);
       home();
     }
   }
-  function updateExploreLink(){
-    // Only the chosen palette crosses origins. Local and bundled builds
-    // continue to work without a network connection.
-    $('exploreLink').href=mainHost?'https://explore.fractaldiver.com/'+(ride==='bug'?'':'#theme='+ride):'#explore';
+  function updateRideLinks(){
+    if(location.protocol==='https:'||location.protocol==='http:'){
+      const url=new URL(location.href);
+      url.searchParams.set('icon',ride);
+      window.history.replaceState(window.history.state,'',url);
+    }
+    $('exploreLink').href=mainHost?'https://explore.fractaldiver.com/?icon='+ride:'#explore';
   }
   function syncLocation(){
     if(exploreHost){
@@ -229,7 +237,26 @@
   function setText(id,value){
     if($(id).textContent!==value)$(id).textContent=value;
   }
-  function zone(warning){
+  const stripe=$('needle');
+  function markNeedle(point){
+    const box=Mandelbrot.needle(cam,w,h);
+    if(!box){
+      if(!stripe.hidden)stripe.hidden=true;
+      return false;
+    }
+    const {left,right,top,bottom}=box;
+    stripe.style.transform='translate('+left+'px,'+top+'px)';
+    stripe.style.width=(right-left)+'px';
+    stripe.style.height=(bottom-top)+'px';
+    if(stripe.hidden)stripe.hidden=false;
+    return point.x>=left&&point.x<=right&&point.y>=top&&point.y<=bottom;
+  }
+  function zone(warning,restricted){
+    if(restricted){
+      setText('zone','Off limits · Move away');
+      if(body.dataset.side!=='edge')body.dataset.side='edge';
+      return;
+    }
     if(drop){
       setText('zone',locked?'Drop':'Drop in '+Math.max(1,Math.ceil(approachSeconds-diveTime)));
       if(body.dataset.side!=='drop')body.dataset.side='drop';
@@ -319,7 +346,7 @@
     }
     boost+=((fast?1:0)-boost)*(1-Math.exp(-dt*10));
     const prev=position();
-    const movement=mouse.step(dt,prev,w,h,display.padding);
+    const movement=mouse.step(dt,prev,w,h,drop?0:display.padding);
     let vx=inputX+movement.dx,vy=inputY+movement.dy;
     inputX=inputY=0;
     if(movement.pointing){
@@ -333,7 +360,7 @@
       vx+=tiltX*u*.73*dt;vy+=tiltY*u*.73*dt;
     }
     const speedPx=Math.hypot(vx,vy)/Math.max(.001,dt);
-    if(speedPx>6){
+    if(!drop&&speedPx>6){
       const turn=Math.atan2(vx,-vy)-angle;
       // Avoid twitchy headings at walking speed, especially at 120 Hz.
       const response=movement.dx||movement.dy?Math.min(21,5+speedPx*.15):20;
@@ -347,7 +374,7 @@
     const speed=approachSpeed+(cruise-approachSpeed)*t*t*(3-2*t);
     const diveSpeed=speed+(cruise*2.8-speed)*boost;
     velocity=diveSpeed*rate;
-    pitch=display.pitch(velocity);
+    if(!drop)pitch=display.pitch(velocity);
     // Lock the center immediately. A wing already across the edge at
     // shield expiry gets a chance to clear before the full hull is armed.
     const here={x:prev.x+vx,y:prev.y+vy,angle,pitch};
@@ -400,7 +427,7 @@
   function watch(dt){
     const sample=player.advance(dt);
     if(!sample){
-      reverse=1.46;drawRewind();finish();return;
+      reverse=rewindEnd;drawRewind();finish();return;
     }
     const end=history.at(-1);
     if(sample.jump){
@@ -409,7 +436,7 @@
     if(sample.time>=end.time){
       load(end);score();
       if(state!=='rewind'){
-        if(!sample.jump&&player.ship)crash();
+        if(!sample.jump&&(drop||player.ship))crash();
         else changeState('rewind');
       }
       reverse=sample.time-end.time;drawRewind();
@@ -440,11 +467,11 @@
     videoTick=-1;recording=save;watching=true;body.dataset.watching='true';
     playTime=playIndex=reverse=0;display.reset();load(history[0]);score();
     last=performance.now();$('badge').querySelector('span').textContent=save?'Making video':'Replay';
-    if(!save)player.open(history.at(-1).time+1.46);
+    if(!save)player.open(history.at(-1).time+rewindEnd);
     changeState('replay');
   }
   function finish(cancel=false){
-    load(history.at(-1));score();reverse=1.55;
+    load(history.at(-1));score();reverse=rewindEnd;
     if(recording)share.finish(cancel);
     player.close();
     watching=recording=false;body.dataset.watching='false';
@@ -491,19 +518,23 @@
     const varied=drawSet(cam,test,s==='paused'?1:density);
     const time=player.active?playTime:recording?history[playIndex].time:elapsed;
     if(sound&&(check||watching))music?.update(cam,w,h,inside,fast,time,ax,ay);
-    if(player.active&&!player.ship){display.clear();return}
     const ship=position();
+    const restricted=markNeedle(ship);
+    if(check&&locked&&restricted){crash('Needle off limits');return}
+    if(!drop&&player.active&&!player.ship){display.clear();return}
     // Only the hull at the current zoom matters during the shield. Crossing
     // a boundary earlier in the frame should leave no lingering warning.
-    const warning=!drop&&!locked&&!!display.contact(cam,ship,ship,inside);
-    zone(warning);
+    const warning=!drop&&!locked&&(restricted||!!display.contact(cam,ship,ship,inside));
+    zone(warning,restricted);
     if(body.hasAttribute('data-aiming')){
       $('depthHud').classList.toggle('dim',ship.y<145&&ship.x<200);
       $('zone').classList.toggle('dim',ship.y>h-134&&Math.abs(ship.x-w*.5)<145);
       $('toolbar').classList.toggle('dim',ship.y<122&&ship.x>w-235);
     }
-    display.draw(ship,time,fast,lowMotion.matches||s==='paused'||player.paused,moveX,moveY,warning);
-    if(!drop&&!locked)display.shield(cam,Math.max(0,approachSeconds-time),approachSeconds,lowMotion.matches,ship);
+    if(!drop){
+      display.draw(ship,time,fast,lowMotion.matches||s==='paused'||player.paused,moveX,moveY,warning);
+      if(!locked)display.shield(cam,Math.max(0,approachSeconds-time),approachSeconds,lowMotion.matches,ship);
+    }
     if(check&&locked&&varied!=null){
       if(varied)flat=0;
       else if(!flat)flat=elapsed;
@@ -511,12 +542,12 @@
     }
   }
   function drawRewind(){
-    const t=cap((reverse-.09)/1.15,0,1);
-    display.clear();
+    const t=cap((reverse-impactHold)/pullbackSeconds,0,1);
+    if(!drop)display.clear();
     const view=Mandelbrot.pullback(history.at(-1).c,initialCamera(),t*(1.3-.3*t));
     drawSet(view,false,t===1?1:density);
-    if(reverse<.44&&!lowMotion.matches&&(!player.active||player.ship)){
-      if(reverse<.09)display.draw(position(),elapsed,fast,true);
+    if(!drop&&reverse<.44&&!lowMotion.matches&&(!player.active||player.ship)){
+      if(reverse<impactHold)display.draw(position(),elapsed,fast,true);
       display.impact(position(),reverse);
     }
   }
@@ -529,7 +560,8 @@
     }
     const candidates=[.21,.4,.59,.74,.87].map(t=>frameAt(t*end));
     const shot=candidates[Mandelbrot.highlight(candidates.map(f=>f.c))];
-    const info={side:drop?'Drop':lastFrame.inside?'Inside':'Outside',score:scoreText(lastFrame.points),sub:end.toFixed(1)+' s',rank:()=>boards.rank};
+    const info={side:drop?'Drop':lastFrame.inside?'Inside':'Outside',score:scoreText(lastFrame.points),
+      sub:end.toFixed(1)+' s',rank:()=>boards.rank,url:gameLink()};
     display.reset();load(shot);drawActive('play',false);
     share.makeCard($('set'),info);load(lastFrame);
   }
@@ -541,7 +573,7 @@
     if(document.hidden)return;
     const dt=cap((now-last)/1000,0,watching?.5:.10);last=now;clock+=dt;
     if(noticeEnd>0&&clock>noticeEnd){noticeEnd=0;$('notice').classList.remove('show')}
-    if(state==='home'||(state==='play'&&!locked))display.prepare();
+    if(!drop&&(state==='home'||(state==='play'&&!locked)))display.prepare();
     if(state==='home'){
       if(dirty||(!lowMotion.matches&&!modalOpen()))preview(dt);
     }else if(state==='explore'){
@@ -578,7 +610,7 @@
       while(playIndex<history.length-1&&history[playIndex+1].time<=playTime)playIndex++;
       load(history[playIndex]);score();
       drawActive('play',false);
-      $('badge').querySelector('span').textContent='Making video  '+Math.floor(100*playTime/(history.at(-1).time+2.35))+'%';
+      $('badge').querySelector('span').textContent='Making video  '+Math.floor(100*playTime/(history.at(-1).time+videoEnd))+'%';
       share.compose($('set'),{score:scoreText(points),sub:drop?'Drop':locked?(inside?'Inside':'Outside'):'Shield'});
       if(playIndex===history.length-1)crash();
     }else if(state==='rewind'){
@@ -587,10 +619,10 @@
       if(recording&&tick===videoTick){schedule();return}
       videoTick=tick;drawRewind();
       if(recording){
-        $('badge').querySelector('span').textContent='Making video  '+Math.min(100,Math.floor(100*(elapsed+reverse)/(elapsed+2.35)))+'%';
-        share.compose($('set'),{score:scoreText(history.at(-1).points),sub:cause},reverse>=1.23);
+        $('badge').querySelector('span').textContent='Making video  '+Math.min(100,Math.floor(100*(elapsed+reverse)/(elapsed+videoEnd)))+'%';
+        share.compose($('set'),{score:scoreText(history.at(-1).points),sub:cause},reverse>=zoomOutEnd);
       }
-      if(reverse>=(recording?2.35:1.46)){
+      if(reverse>=(recording?videoEnd:rewindEnd)){
         if(!watching)poster();
         drawRewind();finish();
       }
@@ -683,14 +715,14 @@
   mandel=Mandelbrot.create($('set'),vehicles[ride].colors);
   vehiclePicker(display,ride,id=>{
     ride=id;save('fractalDiver.vehicle',id);
-    updateExploreLink();
+    updateRideLinks();
     mandel.setPalette(vehicles[id].colors);
     releaseView();dirty=true;
   },()=>{last=performance.now();schedule()});
   $('set').addEventListener('webglcontextlost',e=>{e.preventDefault();pause()});
   $('set').addEventListener('webglcontextrestored',()=>{mandel=Mandelbrot.create($('set'),vehicles[ride].colors);releaseView();dirty=true;schedule()});
   measure();
-  updateExploreLink();
+  updateRideLinks();
   body.dataset.state='home';
   syncLocation();
   started=true;last=performance.now();frame(last);

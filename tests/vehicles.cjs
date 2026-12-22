@@ -36,7 +36,8 @@ async function check(browser,mobile){
       await click('[data-id="'+id+'"]');
       await p.waitForTimeout(40);
       assert.equal(await p.getAttribute('body','data-vehicle'),id);
-      assert.equal(await p.getAttribute('#showRocket','aria-label'),'Show '+id);
+      assert.equal(await p.getAttribute('#showRocket','aria-label'),'Show '+(id==='boat'?'pirate ship':id));
+      assert.equal(new URL(p.url()).searchParams.get('icon'),id);
       const result=await p.evaluate(async id=>{
         const el=id=>document.getElementById(id);
         const state=()=>document.body.dataset.state;
@@ -81,7 +82,13 @@ async function check(browser,mobile){
       palettes.add(result.palette);models.add(result.model);
     }
     assert.equal(palettes.size,7);assert.equal(models.size,7);
-    await p.reload();
+    await p.goto(url+'?icon=dragon#drop');
+    assert.equal(await p.getAttribute('body','data-vehicle'),'dragon');
+    assert.equal(await p.getAttribute('body','data-mode'),'drop');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('fractalDiver.vehicle')),'boat');
+    await p.goto(url+'?icon=unknown');
+    assert.equal(new URL(p.url()).searchParams.get('icon'),'boat');
+    await p.goto(url);
     assert.equal(await p.getAttribute('body','data-vehicle'),'boat');
     assert.deepEqual(errors,[]);
     console.log('PASS',mobile?'WebKit':'Chromium','all seven models, view angles, palettes, in-flight and replay pixels, saved choice and scientific zoom');

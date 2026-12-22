@@ -219,7 +219,7 @@ function sharing(feedback,audioTrack){
     const W=stage.width,H=stage.height,l=Math.min(W,H);
     ctx.fillStyle='#031329';ctx.fillRect(0,0,W,H);
     ctx.drawImage(scene,0,0,W,H);
-    ctx.drawImage($('flight'),0,0,W,H);
+    if(details.side!=='Drop')ctx.drawImage($('flight'),0,0,W,H);
     const shade=ctx.createLinearGradient(0,0,0,H);
     shade.addColorStop(0,'#000a21d9');shade.addColorStop(.25,'#00112900');
     shade.addColorStop(.58,'#00112900');shade.addColorStop(1,'#020a19f9');
@@ -234,7 +234,7 @@ function sharing(feedback,audioTrack){
     if(poster){
       type([details.side,details.rank()].filter(Boolean).join('  ·  '),l*.055,l*.14,l*.036,'#73ffdf');
       type(details.score,l*.055,H-l*.21,l*.142,'#91ffe4',900,true);
-      type(details.sub+'  ·  fractaldiver.com',l*.055,H-l*.082,l*.042,'#fff',630);
+      type(details.sub+'  ·  '+details.url.replace('https://',''),l*.055,H-l*.082,l*.039,'#fff',630);
     }else{
       type(stats.score,l*.055,H-l*.115,l*.075,'#85ffde',900);
       ctx.textAlign='right';type(stats.sub,W-l*.055,H-l*.103,l*.037,'#fff',650);
@@ -309,18 +309,18 @@ function sharing(feedback,audioTrack){
         const reader=new FileReader();
         reader.onload=()=>{
           if(epoch!==generation||document.body.dataset.state!=='over')return;
-          native.postMessage({name:file.name,data:reader.result.split(',')[1]});update(note);
+          native.postMessage({name:file.name,data:reader.result.split(',')[1],url:details.url});update(note);
         };
         reader.onerror=()=>update('Unable to read the file.');
         reader.readAsDataURL(file);return;
       }
       if(navigator.share&&navigator.canShare?.({files:[file]})){
-        try{await navigator.share({files:[file],title,text:title+' · fractaldiver.com'+(drop?'/#drop':'')});update(note);return}
+        try{await navigator.share({files:[file],title,text:title,url:details.url});update(note);return}
         catch(error){
           if(error.name==='AbortError'){update('');return}
           // Some browsers expire the original tap while the video renders.
           if(error.name==='NotAllowedError'&&navigator.userActivation?.isActive===false){
-            update('Ready. Tap Share dive to open sharing.');return;
+            update('Ready. Tap Share '+(drop?'drop':'dive')+' to open sharing.');return;
           }
           if(epoch!==generation)return;
         }

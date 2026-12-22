@@ -51,7 +51,7 @@ function rocketModel(kind='bug',preview=false){
   // Rasterize each distinct pitch once into a small depth buffer. The alpha
   // mask before outlining also gives us the exact projected collision shape.
   const size=preview?320:160,half=size/2,scale=half/40;
-  const bank=preview?-.52:0,sb=Math.sin(bank),cb=Math.cos(bank);
+  const bank=preview?(spec.previewBank??-.52):0,sb=Math.sin(bank),cb=Math.cos(bank);
   const depth=new Float32Array(size*size);
   const frame=new ImageData(size,size),pixels=new Uint32Array(frame.data.buffer);
   function render(pitch,warning){

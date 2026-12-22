@@ -2,6 +2,41 @@ const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const url=process.argv[2]||'http://127.0.0.1:8000/';
 
+async function checkNeedle(p){
+  const results=await p.evaluate(async()=>{
+    const $=id=>document.getElementById(id);
+    const state=()=>document.body.dataset.state;
+    const turn=code=>{
+      dispatchEvent(new KeyboardEvent('keydown',{code}));
+      step(3);
+      dispatchEvent(new KeyboardEvent('keyup',{code}));
+    };
+    const runs=[];
+    for(const mode of ['dive','drop']){
+      $(mode+'Mode').click();$('start').click();
+      await new Promise(r=>setTimeout(r,10));
+      step();
+      // Three left steps at launch point at the middle of the real-axis needle.
+      turn('ArrowLeft');
+      const box=$('needle').getBoundingClientRect();
+      const marked=box.left<innerWidth/2&&box.right>innerWidth/2&&box.top<innerHeight/2&&box.bottom>innerHeight/2;
+      const warning=$('zone').textContent;
+      turn('ArrowRight');
+      const cleared=state()==='play'&&!$('zone').textContent.includes('Off limits');
+      turn('ArrowLeft');step(29);
+      const before=state();step(2);
+      const after=state();
+      step(30);
+      const pullingBack=state();step(8);
+      runs.push({mode,marked,warning,cleared,before,after,pullingBack,end:state(),cause:$('status').textContent});
+      $('homeBtn').click();step();
+    }
+    return runs;
+  });
+  for(const run of results)assert.deepEqual(run,{mode:run.mode,marked:true,warning:'Off limits · Move away',
+    cleared:true,before:'play',after:'rewind',pullingBack:'rewind',end:'over',cause:'Needle off limits'});
+}
+
 async function check(browser,mobile,cpu=false){
   const platform=mobile?'mobile':'desktop';
   const p=await browser.newPage({viewport:mobile?{width:390,height:740}:{width:840,height:530},
@@ -19,6 +54,9 @@ async function check(browser,mobile,cpu=false){
   await p.addInitScript(software=>{
     localStorage.setItem('fractalDiving.audio','0');
     localStorage.setItem('fractalDiving.hard.best.v2','200');
+    Object.defineProperty(window,'MediaRecorder',{value:undefined});
+    Object.defineProperty(navigator,'canShare',{value:()=>true});
+    Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data.url}});
     if(software){
       const get=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(t,...args){return t==='webgl2'?null:get.call(this,t,...args)};
@@ -29,7 +67,7 @@ async function check(browser,mobile,cpu=false){
     window.step=(count=1)=>{for(let i=0;i<count;i++){const f=tick;tick=null;now+=50;f?.(now)}};
   },cpu);
   try{
-    await p.goto(url);
+    await p.goto(url+'?icon=boat&ref=test');
     assert.equal(await p.textContent('#best'),'4×');
     const click=id=>mobile?p.tap('#'+id):p.click('#'+id);
     if(mobile)await click('tilt');
@@ -40,6 +78,8 @@ async function check(browser,mobile,cpu=false){
     const result=await p.evaluate(async()=>{
       const $=id=>document.getElementById(id);
       const state=()=>document.body.dataset.state;
+      const flight=$('flight');
+      const clear=()=>!flight.getContext('2d').getImageData(0,0,flight.width,flight.height).data.some(Boolean);
       const advance=Mandelbrot.advance;
       let last;
       Mandelbrot.advance=(cam,dz,x,y)=>{
@@ -55,29 +95,37 @@ async function check(browser,mobile,cpu=false){
         dispatchEvent(new KeyboardEvent('keyup',{code}));return inside();
       };
       const positions=[inside(),cross('ArrowRight'),cross('ArrowLeft')];
+      const playingClear=clear();
       const zone=$('zone').textContent;
       const survived=state();
       step(25);
       const {rate,depth}=last;
-      for(let i=0;i<100&&state()!=='over';i++){step(3);await wait()}
+      for(let i=0;i<100&&state()==='play';i++){step(3);await wait()}
+      const rewindClear=clear();
+      for(let i=0;i<20&&state()==='rewind';i++)step(3);
       const reason=$('status').textContent,score=$('finalDepth').textContent;
       const end=state();
       $('replay').click();step(5);
       const replay=state();
-      $('showRocket').click();step();$('skip').click();
-      return {positions,survived,zone,rate,depth,end,reason,score,replay};
+      const replayClear=clear()&&!$('showRocket').getClientRects().length;
+      $('skip').click();
+      return {positions,survived,zone,rate,depth,end,reason,score,replay,playingClear,rewindClear,replayClear};
     });
     assert.deepEqual(result.positions,[true,false,true]);
     assert.equal(result.survived,'play');
     assert.equal(result.zone,'Drop');
     const rate=mobile?.5+.2*(1-Math.exp(-result.depth/45)):1;
     const dive=(2.5+1.7*(1-Math.exp(-result.depth*.021)))*rate;
-    assert.ok(Math.abs(result.rate/dive-1.6)<1e-6);
+    assert.ok(Math.abs(result.rate/dive-2)<1e-6);
+    assert.ok(result.playingClear&&result.rewindClear&&result.replayClear);
     assert.equal(result.end,'over');
     assert.equal(result.reason,'Solid view');
     assert.equal(result.replay,'replay');
     assert.equal(await p.textContent('#best'),result.score);
     assert.equal(await p.textContent('#next span'),'Drop again');
+    await click('shareDive');
+    await p.waitForFunction(()=>!!window.shared,null,{polling:25});
+    assert.equal(await p.evaluate(()=>window.shared),'https://fractaldiver.com/?icon=boat#drop');
     await click('rankRun');
     assert.equal(await p.textContent('#boardTitle'),'Drop leaderboard');
     await p.fill('#pilot','Diver');
@@ -89,8 +137,9 @@ async function check(browser,mobile,cpu=false){
     assert.equal(await p.textContent('#best'),'4×');
     await click('dropMode');await p.reload();
     assert.equal(await p.textContent('#best'),result.score);
+    await checkNeedle(p);
     assert.deepEqual(errors,[]);
-    console.log('PASS Drop',platform,cpu?'CPU':'GPU','inside → outside → inside, 1.6× cruise, solid view, pullback, replay and separate records');
+    console.log('PASS Drop',platform,cpu?'CPU':'GPU','edge crossings, 2× cruise, solid view, clear cursor, replay, icon link, separate records, needle and slower pullback in both modes');
   }finally{await p.close()}
 }
 (async()=>{

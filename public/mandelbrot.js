@@ -93,6 +93,18 @@ const Mandelbrot=(()=>{
   }
   // Escape-distance estimate in CSS pixels. Work relative to the camera's
   // fixed-point orbit at depth so nearby points stay distinct beyond 2^53.
+  // Keep the flat real-axis filament west of the main bulbs off limits.
+  // Project its bounds once for both the warning stripe and the aim test.
+  function needle(c,width,height){
+    const x=scaled(c.x,c.bits),y=scaled(c.y,c.bits);
+    const span=Math.max(1e-250,c.span*2**-c.z),half=span*width/(2*height);
+    if(x-half>-1.40||x+half<-2.025||Math.abs(y)>span/2+.025)return null;
+    const scale=height/span;
+    return {
+      left:Math.max(-8,width/2+(-2.025-x)*scale),right:Math.min(width+8,width/2+(-1.40-x)*scale),
+      top:Math.max(-8,height/2+(y-.025)*scale),bottom:Math.min(height+8,height/2+(y+.025)*scale)
+    };
+  }
   function distanceAt(c,width,height){
     const E=Math.floor(c.z),span=c.span*2**(E-c.z),pixel=span/height;
     const dc=2**-E,limit=bound(c.z);
@@ -368,5 +380,5 @@ const Mandelbrot=(()=>{
     });
     return pick;
   }
-  return {camera,advance,pan,pullback,create,highlight,distanceAt,reference,zoomText};
+  return {camera,advance,pan,pullback,create,highlight,distanceAt,needle,reference,zoomText};
 })();

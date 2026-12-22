@@ -14,11 +14,13 @@ Fly along the Mandelbrot set and see how far you can zoom before the screen turn
 
 ## How to play
 
-Start with Bug or use the vehicle button beside the speaker to choose Spaceship, Dragon, Rocket, Submarine, Plane or Boat. Each has its own 3D hull, trail and fractal colors. The nose pitches into the screen as you speed up. The browser remembers your choice and the Explore link carries your palette over.
+Start with Bug or use the vehicle button beside the speaker to choose Spaceship, Dragon, Rocket, Submarine, Plane or [Pirate Ship](https://fractaldiver.com/?icon=boat). Each has its own 3D hull, trail and fractal colors. The nose pitches into the screen as you speed up. The browser remembers your choice and the Explore link carries your palette over.
+
+In both scored modes, the red stripe marks the long, flat needle at the far left. You can cross it during the first two seconds. After that, aiming into the stripe ends the run. Explore lets you visit the entire set.
 
 ### Drop
 
-[Drop](https://fractaldiver.com/#drop) lets you straddle the boundary and cross it as often as you like. After the two-second opening, zoom and boost run at 1.6× the Dive rate at the same depth. Only a solid view ends the run. Aim for fine branches and spirals to keep detail in view.
+[Drop](https://fractaldiver.com/#drop) lets you straddle the boundary and cross it as often as you like. After the two-second opening, zoom and boost run at 2× the Dive rate at the same depth. Stay clear of the red stripe and keep detail on screen. A solid view ends the run. Your selection sets the colors, and the zoom target stays clear of vehicles and trails.
 
 ### Dive
 
@@ -47,9 +49,11 @@ If mouse capture is unavailable, point directly where you want to dive. On phone
 
 ## Replays and sharing
 
-**Watch replay** lets you scrub through the flight and crash, loop the run, hide the vehicle and change speed from 0.25× to 4×. Press Space to pause. Left and Right step by a quarter second, or a full second with Shift.
+**Watch replay** lets you scrub through the flight and crash, loop the run and change speed from 0.25× to 4×. Dive also lets you hide the vehicle. Press Space to pause. Left and Right step by a quarter second, or a full second with Shift.
 
-**Share dive** creates a video on your device with your score and music when enabled. Browsers without video recording share a score image. Save your replay before starting another dive, returning to the menu or closing the page.
+**Share dive** or **Share drop** creates a video on your device with your score and music when enabled. Browsers without video recording share a score image. Save your replay before starting another run, returning to the menu or closing the page.
+
+Copy the address bar link to share your selected icon and mode. For example, [Drop with the Pirate Ship palette](https://fractaldiver.com/?icon=boat#drop) uses `?icon=boat#drop`. Opening a link leaves your saved favorite intact.
 
 **Post score** submits your chosen name and best run to the Mobile or Desktop leaderboard for the selected mode. The top 25 names on each board are public. Dive and Drop have separate personal bests and global ranks. Each global rank uses the best score for each player across both devices in that mode. You can play without posting.
 

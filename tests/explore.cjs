@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const url=process.argv[2]||'http://127.0.0.1:8000/';
 const production=['fractaldiver.com','www.fractaldiver.com','fractal-diver.vercel.app'].includes(new URL(url).hostname);
-const destination=production?'https://explore.fractaldiver.com/':url+'#explore';
+const destination=production?'https://explore.fractaldiver.com/?icon=bug':url+'?icon=bug#explore';
 
 async function check(browser,mobile){
   const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:960,height:600},hasTouch:mobile,isMobile:mobile});
@@ -104,6 +104,8 @@ async function check(browser,mobile){
     await click('#chooseRide');await click('[data-id="dragon"]');
     await click('#exploreLink');await explorer();
     assert.equal(await p.getAttribute('body','data-vehicle'),'dragon');
+    assert.equal(new URL(p.url()).searchParams.get('icon'),'dragon');
+    assert.equal(await p.isVisible('#needle'),false);
     await click('#exploreBack');await menu();
     assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
     assert.deepEqual(requests,[]);
