@@ -15,7 +15,11 @@ async function check(browser,mobile){
     localStorage.setItem('fractalDiving.hard.best.v2','4761');
   });
   try{
-    await p.goto(url);
+    // A cross-origin navigation can expose the unstyled controls while
+    // the next document is loading. Wait for the actual game state.
+    const menu=()=>p.waitForSelector('[data-state=home] #start');
+    const explorer=()=>p.waitForSelector('[data-state=explore] #newView');
+    await p.goto(url);await menu();
     assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
     assert.equal(await p.getAttribute('#battleLink','href'),'https://battle.fractaldiver.com/');
     assert.equal(await p.getAttribute('#githubLink','href'),'https://github.com/wiesenthal/fractal-diver');
@@ -33,7 +37,7 @@ async function check(browser,mobile){
     assert.deepEqual(fitted,[0,true]);
     const click=selector=>mobile?p.tap(selector):p.click(selector);
     await click('#exploreLink');
-    await p.waitForSelector('#exploreBack');
+    await explorer();
     assert.equal(p.url(),destination);
     assert.equal(await p.textContent('#zoomLevel'),'1×');
     assert.equal(await p.locator('#depthHud').isVisible(),false);
@@ -90,17 +94,17 @@ async function check(browser,mobile){
     assert.equal(places.size,5);
     await p.keyboard.press('r');
     await p.waitForFunction(()=>document.getElementById('zoomLevel').textContent==='1×');
-    await p.goBack();await p.waitForSelector('#start');
-    await p.goForward();await p.waitForSelector('#newView');
-    await click('#exploreBack');await p.waitForSelector('#start');
+    await p.goBack();await menu();
+    await p.goForward();await explorer();
+    await click('#exploreBack');await menu();
     await p.goto(url+'#explore');await p.waitForURL(destination);await p.reload();
-    await p.waitForSelector('#newView');await p.keyboard.press('Escape');await p.waitForSelector('#start');
+    await explorer();await p.keyboard.press('Escape');await menu();
     assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
     assert.equal(await p.getAttribute('body','data-mode'),'dive');
     await click('#chooseRide');await click('[data-id="dragon"]');
-    await click('#exploreLink');await p.waitForSelector('#newView');
+    await click('#exploreLink');await explorer();
     assert.equal(await p.getAttribute('body','data-vehicle'),'dragon');
-    await click('#exploreBack');await p.waitForSelector('#start');
+    await click('#exploreBack');await menu();
     assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
     assert.deepEqual(requests,[]);
     assert.deepEqual(errors,[]);
