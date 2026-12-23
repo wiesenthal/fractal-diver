@@ -695,7 +695,12 @@
   surface.addEventListener('pointermove',e=>{
     const p=touches.get(e.pointerId);
     if(!p||state!=='play')return;
-    if(hand===e.pointerId){inputX+=e.clientX-p.x;inputY+=e.clientY-p.y}
+    if(hand===e.pointerId){
+      // Drag the fractal in Drop and steer the vehicle in Dive.
+      const direction=drop?-1:1;
+      inputX+=direction*(e.clientX-p.x);
+      inputY+=direction*(e.clientY-p.y);
+    }
     p.x=e.clientX;p.y=e.clientY;
   });
   function release(e){

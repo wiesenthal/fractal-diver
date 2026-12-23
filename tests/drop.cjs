@@ -2,6 +2,35 @@ const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const url=process.argv[2]||'http://127.0.0.1:8000/';
 
+async function checkSwipes(p){
+  // Track a visible landmark during the slow opening, allowing for a frame of zoom.
+  const shifts=await p.evaluate(async()=>{
+    const $=id=>document.getElementById(id),flight=$('flight');
+    const touch=(type,x,y)=>flight.dispatchEvent(new PointerEvent(type,{
+      pointerId:7,pointerType:'touch',clientX:x,clientY:y
+    }));
+    flight.setPointerCapture=()=>{};
+    const result={};
+    for(const mode of ['drop','dive']){
+      $(mode+'Mode').click();$('start').click();
+      await new Promise(r=>setTimeout(r,10));
+      step();
+      const before=$('needle').getBoundingClientRect();
+      touch('pointerdown',150,350);
+      touch('pointermove',165,340);
+      touch('pointermove',190,320);
+      touch('pointerup',190,320);
+      step();
+      const after=$('needle').getBoundingClientRect();
+      result[mode]=[Math.round(after.left-before.left),Math.round(after.top-before.top)];
+      $('pauseBtn').click();$('homeBtn').click();step();
+    }
+    delete flight.setPointerCapture;
+    return result;
+  });
+  assert.deepEqual(shifts,{drop:[40,-30],dive:[-40,30]});
+}
+
 async function checkNeedle(p){
   const results=await p.evaluate(async()=>{
     const $=id=>document.getElementById(id);
@@ -138,6 +167,7 @@ async function check(browser,mobile,cpu=false){
     await click('dropMode');await p.reload();
     assert.equal(await p.textContent('#best'),result.score);
     await checkNeedle(p);
+    if(mobile)await checkSwipes(p);
     assert.deepEqual(errors,[]);
     console.log('PASS Drop',platform,cpu?'CPU':'GPU','edge crossings, 2× cruise, solid view, clear cursor, replay, icon link, separate records, needle and slower pullback in both modes');
   }finally{await p.close()}

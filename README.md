@@ -45,7 +45,9 @@ Your score is the zoom multiplier reached from the start of the run. Three doubl
 | Toggle sound | M or the speaker | Tap the speaker |
 | Full screen | F or the expand icon | Expand where supported |
 
-If mouse capture is unavailable, point directly where you want to dive. On phones, hold the device at a comfortable angle and tap the target to recenter. You can turn off tilt before starting.
+In Drop, the fractal follows your finger as you swipe. In Dive, dragging steers your vehicle. On phones, hold the device at a comfortable angle and tap the target to recenter. You can turn off tilt before starting.
+
+If mouse capture is unavailable, point directly where you want to dive.
 
 ## Replays and sharing
 
