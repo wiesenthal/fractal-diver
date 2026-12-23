@@ -4,6 +4,50 @@ const url=process.argv[2]||'http://127.0.0.1:8000/';
 const production=['fractaldiver.com','www.fractaldiver.com','fractal-diver.vercel.app'].includes(new URL(url).hostname);
 const destination=production?'https://explore.fractaldiver.com/?icon=bug':url+'?icon=bug#explore';
 
+async function checkModes(p,mobile,click){
+  const running=()=>p.getAttribute('#autoView','aria-pressed');
+  const touchScene=()=>mobile?p.touchscreen.tap(155,245):p.mouse.click(155,245);
+  await p.evaluate(()=>{window.moves=[]});
+  await click('#autoView');
+  await p.waitForFunction(()=>moves.at(-1)?.[0]>.25);
+  assert.equal(await running(),'true');
+  assert.ok(await p.evaluate(()=>moves.some(([,x,y])=>x||y)));
+  await click('#zenView');
+  assert.equal(await p.isVisible('#toolbar'),false);
+  assert.equal(await p.isVisible('#explorer'),false);
+  assert.equal(await p.locator('button:visible,a:visible').count(),0);
+  assert.equal(await p.locator('#flight').evaluate(c=>getComputedStyle(c).cursor),'none');
+  const depth=await p.evaluate(()=>moves.at(-1)[0]);
+  await p.waitForFunction(z=>moves.at(-1)[0]>z+.2,depth);
+  await touchScene();
+  assert.equal(await p.isVisible('#toolbar'),true);
+  assert.equal(await running(),'true');
+  await click('#newView');
+  await p.waitForFunction(()=>moves.at(-1)[0]>24);
+  await touchScene();
+  assert.equal(await running(),'false');
+  const paused=await p.evaluate(()=>moves.length);
+  await p.waitForTimeout(120);
+  assert.equal(await p.evaluate(()=>moves.length),paused);
+  await p.keyboard.press('Space');
+  assert.equal(await running(),'true');
+  await p.keyboard.press('z');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.isVisible('#autoView'),true);
+  assert.equal(await running(),'true');
+  await click('#autoView');
+  assert.equal(await running(),'false');
+  await click('#resetView');
+  await p.keyboard.press('z');
+  await p.keyboard.press('Equal');
+  await p.waitForFunction(()=>Math.abs(moves.at(-1)[0]-1)<1e-9);
+  await touchScene();
+  assert.equal(await p.textContent('#zoomLevel'),'2×');
+  await click('#autoView');
+  await click('#resetView');
+  assert.equal(await running(),'false');
+}
+
 async function check(browser,mobile){
   const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:960,height:600},hasTouch:mobile,isMobile:mobile});
   const errors=[],requests=[];
@@ -56,6 +100,7 @@ async function check(browser,mobile){
         emit('pointerdown',7,60);emit('pointerdown',8,140);
         emit('pointermove',8,220);
         emit('pointerup',7,60);emit('pointerup',8,220);
+        delete c.setPointerCapture;
         return moves.at(-1);
       });
       assert.equal(gesture[0],1);
@@ -94,6 +139,7 @@ async function check(browser,mobile){
     assert.equal(places.size,5);
     await p.keyboard.press('r');
     await p.waitForFunction(()=>document.getElementById('zoomLevel').textContent==='1×');
+    await checkModes(p,mobile,click);
     await p.goBack();await menu();
     await p.goForward();await explorer();
     await click('#exploreBack');await menu();
@@ -110,7 +156,7 @@ async function check(browser,mobile){
     assert.equal(await p.textContent('#best'),'2.148 × 10¹⁴');
     assert.deepEqual(requests,[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS',mobile?'WebKit touch':'Chromium mouse','pan, anchored zoom, momentum, stop, reset, five views, history, palette and no score requests');
+    console.log('PASS',mobile?'WebKit touch':'Chromium mouse','Auto, Zen, pan, anchored zoom, momentum, stop, reset, five views, history, palette and no score requests');
   }finally{await p.close()}
 }
 (async()=>{

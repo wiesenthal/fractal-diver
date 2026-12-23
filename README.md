@@ -10,7 +10,11 @@ Fly along the Mandelbrot set and see how far you can zoom before the screen turn
 
 [Explore the Mandelbrot set](https://explore.fractaldiver.com/) without a ship, collisions or a score. Drag to pan. On a computer, scroll to adjust zoom speed, steer with the pointer and click to stop. On a phone, pinch to zoom and tap to stop the momentum. Double-click or double-tap a detail to double its size.
 
-**New view** cycles through five locations. Reset returns to the full set. You can also pan with WASD or the arrow keys, zoom with + and −, stop with Space, reset with R and return to the menu with Esc.
+**Auto** follows the fractal’s edge from your current view. If detail disappears, it zooms out to find another branch. Click or tap the fractal to pause, or start steering to take over. **New view** cycles through five locations and keeps Auto running. Reset stops Auto and returns to the full set.
+
+**Zen** hides the controls and cursor. Use it with Auto or keep exploring by hand. Tap or click once, press Z, or press Esc to bring the controls back without stopping Auto.
+
+Press Space to start or pause Auto, or to stop a manual zoom. Press Z to toggle Zen. Pan with WASD or the arrow keys, zoom with + and −, reset with R and return to the menu with Esc when controls are visible.
 
 ## How to play
 

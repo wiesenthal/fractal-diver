@@ -50,6 +50,7 @@
       <canvas width="160" height="160" aria-hidden="true"></canvas><span>Bug</span>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
+    <button id="zenView" title="Hide controls (Z). Tap or press Esc to show them again." aria-keyshortcuts="Z"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13a6 6 0 0 1 12 0M2 13h20m-16 4h12m-8 4h4M12 2v1.5M3.8 5.2l1.1 1.1m15.3-1.1-1.1 1.1"/></svg>Zen</button>
     <button class="round" id="audio" aria-label="Sound off" title="Music (M)"><svg class="ico"><use href="#muted"/></svg></button>
     <button class="round" id="full" aria-label="Enter full screen" title="Full screen (F)"><svg class="ico"><use href="#expand"/></svg></button>
     <button class="round" id="pauseBtn" title="Pause (Esc)" aria-label="Pause"><svg class="ico"><use href="#pause"/></svg></button>
@@ -113,7 +114,8 @@
     <div class="exploreDock">
       <div id="exploreHint">Drag to pan <span>·</span> <span id="zoomHint">Scroll to zoom</span> <span>·</span> <span id="stopHint">Click to stop</span></div>
       <div class="exploreControls" role="group" aria-label="Explore controls">
-        <button id="newView" title="Jump to another part of the set"><svg class="ico" aria-hidden="true"><use href="#shuffle"/></svg>New view</button>
+        <button id="autoView" aria-pressed="false" aria-keyshortcuts="Space" title="Start automatic zoom (Space)"><svg class="ico" aria-hidden="true"><use href="#play"/></svg>Auto</button>
+        <button id="newView" title="Jump to another part of the set" aria-label="New view"><svg class="ico" aria-hidden="true"><use href="#shuffle"/></svg><span>New view</span></button>
         <div class="zoomControls">
           <button id="zoomOut" aria-label="Zoom out" title="Zoom out (−)"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
           <span id="zoomLevel" aria-label="Magnification">1×</span>

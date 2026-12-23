@@ -347,7 +347,7 @@ body:has(#player:not([hidden])) #badge i{background:var(--mint)}
 }
 
 /* The menu links stay clear of the game controls on wide and narrow screens. */
-.homeLinks,#exploreBack,.exploreControls{
+.homeLinks,#exploreBack,.exploreControls,#zenView{
   display:flex;align-items:center;pointer-events:auto;
   background:#03152cde;color:#f4fbff;border-radius:28px;
   box-shadow:inset 0 0 0 1px #c2edff45,0 5px 22px #000d2152;
@@ -369,10 +369,14 @@ body:has(#player:not([hidden])) #badge i{background:var(--mint)}
 #exploreLink{color:var(--mint)}
 #githubLink{gap:4px}
 #githubLink .ico{width:17px;height:17px;stroke-width:2}
-#explorer{display:none}
+#explorer,#zenView{display:none}
 [data-state=explore] #explorer{display:block}
 [data-state=explore] #flight{cursor:grab}
 [data-state=explore] #flight:active{cursor:grabbing}
+[data-state=explore] #zenView{display:inline-flex;justify-content:center;gap:8px;padding:0 17px;min-height:44px}
+#zenView .ico{width:20px;color:var(--mint)}
+[data-state=explore][data-zen] #game > :not(#set,#flight,#announce){display:none}
+[data-state=explore][data-zen] #flight{cursor:none}
 #explorer #exploreBack{position:absolute;top:var(--top);left:max(var(--margin),calc(env(safe-area-inset-left) + 12px));background:#03152cdb;min-height:clamp(44px,3.62vw,56px)}
 #exploreBack .ico{width:19px}
 .exploreDock{
@@ -387,7 +391,10 @@ body:has(#player:not([hidden])) #badge i{background:var(--mint)}
 .exploreControls{display:inline-flex;padding:5px;border-radius:30px;gap:5px}
 .zoomControls{display:flex;align-items:center}
 .zoomControls:before,.zoomControls:after{height:21px;width:1px;background:#bfe9ff44;content:''}
-#zoomLevel{white-space:nowrap;min-width:96px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-size:1.04rem;color:#fff}
+#zoomLevel{white-space:nowrap;min-width:112px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-size:1.04rem;color:#fff}
+#explorer #autoView{padding:0 15px;color:var(--mint);background:color-mix(in srgb,var(--mint) 12%,transparent)}
+#autoView .ico{width:16px;height:16px}
+#explorer #autoView[aria-pressed=true]{background:var(--mint);color:#03152c}
 .exploreControls #newView{gap:9px;padding:0 13px}
 #newView .ico{color:var(--mint);width:20px}
 #explorer :is(#zoomIn,#zoomOut,#resetView){padding:0;width:44px}
@@ -395,7 +402,8 @@ body:has(#player:not([hidden])) #badge i{background:var(--mint)}
 #resetView .ico{width:20px}
 #zoomOut:disabled{opacity:.38;cursor:default}
 @media(hover:hover){
-  .homeLinks a:hover,#explorer button:enabled:hover{background-color:#a6ffed21;color:var(--mint)}
+  .homeLinks a:hover,#explorer button:enabled:hover,#zenView:hover{background-color:#16465dda;color:var(--mint)}
+  #explorer #autoView:hover{box-shadow:inset 0 0 0 1px var(--mint)}
 }
 @media(max-width:940px) and (min-aspect-ratio:9/10){
   .guide .desktop:nth-child(3){display:none}
@@ -415,21 +423,32 @@ body:has(#player:not([hidden])) #badge i{background:var(--mint)}
   #rules{margin:8px 0}
   #tilt{margin:-6px 0 4px}
 }
-@media(max-width:425px){
+@media(max-width:525px){
   .exploreControls{gap:1px;font-size:.875rem;padding:4px}
-  .exploreControls #newView{padding:0 9px;gap:6px}
-  #zoomLevel{min-width:75px;font-size:.88rem}
+  #explorer #autoView{padding:0 12px;gap:6px}
+  #explorer #newView{padding:0;width:44px}
+  #newView span{display:none}
+  #zoomLevel{min-width:87px;font-size:.88rem}
   #exploreHint{font-size:.795rem}
+}
+@media(max-width:425px){
+  [data-state=explore] #zenView{padding:0 13px;gap:6px}
   [data-state=play] #depthHud{padding-inline:9px}
   #depthHud .number{font-size:clamp(1.03rem,5.1vw,1.4rem)}
   #bestHud .number{font-size:clamp(1rem,4.6vw,1.16rem)}
 }
-@media(max-width:355px){
-  #newView .ico{display:none}
-  #zoomLevel{min-width:70px;font-size:.79rem}
-  .exploreControls #newView{padding:0 8px}
+@media(max-width:375px){
+  #explorer #exploreBack{padding:0 11px;gap:5px}
+  #explorer #autoView{padding:0 10px}
+  #explorer :is(#zoomIn,#zoomOut,#resetView,#newView){width:40px}
+  #zoomLevel{min-width:78px;font-size:.79rem}
   #exploreHint{font-size:.75rem}
   #exploreHint span:not([id]){margin:0 1px}
+}
+@media(max-width:340px){
+  #explorer :is(#zoomIn,#zoomOut,#resetView,#newView){width:36px}
+  #explorer #autoView{padding:0 8px}
+  [data-state=explore] #zenView{padding:0 10px}
 }
 
 /* Use the selected vehicle and the fractal's color stops in the picker. */

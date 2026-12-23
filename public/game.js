@@ -657,7 +657,7 @@
     if(modalOpen()||e.metaKey||e.altKey||e.ctrlKey)return;
     const k=e.code;
     if(state==='explore'){
-      if(k==='Escape')leaveExplorer();
+      if(k==='Escape'&&!explorer.zen){if(!e.repeat)leaveExplorer()}
       else if(k==='KeyM'&&!e.repeat)toggleSound();
       else if(k==='KeyF'&&!e.repeat&&!$('full').hidden)fullscreen();
       else explorer.key(e);
@@ -711,9 +711,14 @@
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(evt,release);
   surface.addEventListener('contextmenu',e=>e.preventDefault());
   window.addEventListener('blur',pause);
+  window.addEventListener('focus',()=>{if(explorer?.automatic&&!document.hidden)wakeExplorer()});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){if(recording)finish(true);else if(player.active)player.pause();else pause()}
-    else{if(sound&&audioActive)resumeAudio();last=performance.now();dirty=true;schedule()}
+    else{
+      if(sound&&audioActive)resumeAudio();
+      if(explorer?.automatic)wakeExplorer();
+      last=performance.now();dirty=true;schedule();
+    }
   });
   window.addEventListener('resize',measure);
   lowMotion.addEventListener('change',()=>{releaseBackdrop();dirty=true;schedule()});
