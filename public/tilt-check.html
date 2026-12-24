@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fractal Diver tilt check</title>
+<style>
+:root{color-scheme:dark;font:17px system-ui;background:#041426;color:#d9e8f5}body{margin:0 auto;padding:24px;max-width:540px}h1{font-size:1.7rem;margin:0 0 10px}p{line-height:1.5}button{font:inherit;color:#062238;background:#91ffe4;border:0;border-radius:12px;padding:15px;width:100%;font-weight:650}button.secondary{background:#182e48;color:#d9e8f5}dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0}dd{margin:0;text-align:right;overflow-wrap:anywhere}dt{color:#b2c9dd}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px ui-monospace,monospace}a{color:#91ffe4}#status{min-height:3em}
+</style></head>
+<body><h1>Tilt check</h1><p>Tap Test tilt, allow motion access if asked, then tilt left and right.</p>
+<button id="start">Test tilt</button>
+<p id="status" role="status">Ready.</p>
+<dl><dt>Permission</dt><dd id="perm">Not requested</dd><dt>Orientation events</dt><dd id="orientation">0</dd><dt>Motion events</dt><dd id="motion">0</dd><dt>Orientation change</dt><dd id="od">—</dd><dt>Gravity change</dt><dd id="md">—</dd></dl>
+<button id="copy" class="secondary">Copy results</button><p><a href="/">Back to Fractal Diver</a></p>
+<pre id="details" aria-label="Results"></pre>
+<script>
+(() => {
+  const $=id=>document.getElementById(id);
+  let counts={orientation:0,motion:0},valid={orientation:0,motion:0},first={},delta={orientation:0,motion:0},permission='Not requested',timeout;
+  const api=window.DeviceMotionEvent?.requestPermission?'motion':window.DeviceOrientationEvent?.requestPermission?'orientation':'none';
+  function render(){
+    $('perm').textContent=permission;
+    for(const [key,id] of [['orientation','od'],['motion','md']]){
+      $(key).textContent=counts[key]+' ('+valid[key]+' valid)';
+      $(id).textContent=valid[key]?delta[key].toFixed(2)+(key==='orientation'?'°':' m/s²'):'—';
+    }
+    $('details').textContent=['Tilt check v2',navigator.userAgent,'HTTPS: '+isSecureContext,'Permission API: '+api,'Permission: '+permission,'Orientation: '+counts.orientation+' events, '+valid.orientation+' valid, delta '+delta.orientation.toFixed(2),'Motion: '+counts.motion+' events, '+valid.motion+' valid, delta '+delta.motion.toFixed(2)].join('\n');
+  }
+  function record(kind,values){
+    counts[kind]++;
+    if(values.every(Number.isFinite)){
+      valid[kind]++;
+      first[kind]??=values;
+      delta[kind]=Math.max(delta[kind],Math.hypot(...values.map((v,i)=>v-first[kind][i])));
+    }
+  }
+  const orient=e=>record('orientation',[e.beta,e.gamma]);
+  const motion=e=>{const a=e.accelerationIncludingGravity;record('motion',[a?.x,a?.y,a?.z])};
+  let refresh;
+  $('start').onclick=async()=>{
+    clearTimeout(timeout);clearInterval(refresh);
+    window.removeEventListener('deviceorientation',orient);window.removeEventListener('devicemotion',motion);
+    counts={orientation:0,motion:0};valid={orientation:0,motion:0};first={};delta={orientation:0,motion:0};
+    permission='Requesting';$('status').textContent='Waiting for motion access…';render();
+    try{
+      const ctor=api==='motion'?window.DeviceMotionEvent:api==='orientation'?window.DeviceOrientationEvent:null;
+      permission=ctor?await ctor.requestPermission():'No prompt API';
+    }catch(e){permission=e.name||'Error'}
+    render();
+    window.addEventListener('deviceorientation',orient);window.addEventListener('devicemotion',motion);
+    $('status').textContent='Tilt the phone for five seconds.';
+    refresh=setInterval(render,250);
+    timeout=setTimeout(()=>{clearInterval(refresh);window.removeEventListener('deviceorientation',orient);window.removeEventListener('devicemotion',motion);render();
+      $('status').textContent=delta.orientation>.5||delta.motion>.1?'Motion detected. Copy results to share.':'No changing motion detected. Copy results to share.';},5500);
+  };
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('details').textContent);$('copy').textContent='Copied'}catch{const range=document.createRange();range.selectNodeContents($('details'));getSelection().removeAllRanges();getSelection().addRange(range)}};
+  render();
+})();
+</script></body></html>

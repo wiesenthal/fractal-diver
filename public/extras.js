@@ -127,14 +127,16 @@ function motionInput(tell){
   const $=id=>document.getElementById(id);
   const capable=!!bridge||matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
   let enabled=capable,active=false,base=null,current=null,target=null,timer=0,serial=0,source=null,orientationUntil=0;
+  let failure='',orientationChanged=false,orientationLast=null;
   function show(){
     $('tilt').hidden=!capable;
     $('tilt').setAttribute('aria-pressed',String(enabled));
-    $('tilt').querySelector('span').textContent=enabled?'Tilt steering on':'Tilt steering off';
+    $('tilt').querySelector('span').textContent=enabled?(failure?'Tilt on (retry)':'Tilt steering on'):'Tilt steering off';
     document.body.dataset.tiltOption=String(capable);
     $('touchCopy').textContent=enabled?'Tilt or drag':'Drag to steer';
   }
   function zero(){
+    if(!current)return;
     base=current;target={x:0,y:0};
     tell('Tilt centered');
   }
@@ -158,6 +160,8 @@ function motionInput(tell){
   }
   function sensor(e){
     if(!active||source==='motion'||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+    if(orientationLast&&(Math.abs(e.beta-orientationLast.beta)>.1||Math.abs(e.gamma-orientationLast.gamma)>.1))orientationChanged=true;
+    orientationLast={beta:e.beta,gamma:e.gamma};
     source='orientation';
     const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
     sample(Math.sin(g)*Math.cos(b),-Math.sin(b),-Math.cos(g)*Math.cos(b));
@@ -165,11 +169,23 @@ function motionInput(tell){
   // Some browsers expose gravity readings but never deliver usable Euler angles.
   // Keep one source for the entire run so calibration cannot jump between sensors.
   function motion(e){
-    if(!active||source==='orientation'||(!source&&performance.now()<orientationUntil))return;
+    if(!active||orientationChanged||performance.now()<orientationUntil)return;
     const a=e.accelerationIncludingGravity;
     if(!a||![a.x,a.y,a.z].every(Number.isFinite))return;
     const n=Math.hypot(a.x,a.y,a.z);
     if(n<1)return;
+    if(source==='orientation'){
+      // An exposed orientation API can emit a constant placeholder. Do not
+      // switch a working sensor, but recalibrate if the fallback has to take over.
+      if(!current||performance.now()<orientationUntil+1000)return;
+      const t=(window.orientation??screen.orientation?.angle??0)*Math.PI/180;
+      const gx=-a.x/n,gy=-a.y/n,gz=-a.z/n;
+      const x=gx*Math.cos(t)-gy*Math.sin(t),y=gx*Math.sin(t)+gy*Math.cos(t);
+      const dx=Math.asin(Math.max(-1,Math.min(1,x)))-current.x;
+      const dy=Math.atan2(-y,-gz)-current.y;
+      if(Math.hypot(dx,Math.atan2(Math.sin(dy),Math.cos(dy)))<.1)return;
+      base=null;
+    }
     source='motion';
     // Web acceleration contains proper acceleration (screen-up z is positive).
     // The gravity bridge and orientation path use the opposite convention.
@@ -180,39 +196,40 @@ function motionInput(tell){
     window.removeEventListener('deviceorientation',sensor);
     window.removeEventListener('devicemotion',motion);
     if(bridge&&active)bridge.postMessage('stop');
-    current=base=target=source=null;active=false;$('zero').hidden=true;
+    current=base=target=source=orientationLast=null;orientationChanged=false;active=false;$('zero').hidden=true;
   }
-  function unavailable(){
+  function unavailable(reason='no-data'){
     if(!active)return;
-    stop();enabled=false;show();tell('Tilt unavailable. Drag to steer.',3);
+    stop();failure=reason;show();
+    tell(reason==='denied'?'Motion access denied. Drag to steer.':'No motion data. Drag to steer.',4);
   }
   async function start(){
     if(!enabled)return;
-    active=true;
+    active=true;failure='';
     const task=++serial;
     try{
       if(bridge)bridge.postMessage('start');
       else{
         const orientation=window.DeviceOrientationEvent,movement=window.DeviceMotionEvent;
-        if(!orientation&&!movement){unavailable();return}
+        if(!orientation&&!movement){unavailable('unsupported');return}
         // On iOS the permission call must be made during the Start tap.
         // WebKit shares motion/orientation permission. Request it once using
         // the available API, then listen to both available event types.
-        const permissionAPI=[orientation,movement].find(api=>typeof api?.requestPermission==='function');
+        const permissionAPI=[movement,orientation].find(api=>typeof api?.requestPermission==='function');
         if(permissionAPI){
           const permission=await permissionAPI.requestPermission();
           if(serial!==task)return;
-          if(permission!=='granted'){unavailable();return}
+          if(permission!=='granted'){unavailable('denied');return}
         }
         orientationUntil=orientation?performance.now()+250:0;
         if(orientation)window.addEventListener('deviceorientation',sensor);
         if(movement)window.addEventListener('devicemotion',motion);
       }
       if(!base&&active)timer=setTimeout(()=>{if(!base)unavailable()},3500);
-    }catch{if(serial===task)unavailable()}
+    }catch{if(serial===task)unavailable('denied')}
   }
   if(bridge){window.gameGravity=sample;window.noMotion=unavailable}
-  $('tilt').onclick=()=>{enabled=!enabled;show()};
+  $('tilt').onclick=()=>{enabled=!enabled;failure='';show()};
   $('zero').onclick=zero;
   $('exit').hidden=!window.webkit?.messageHandlers?.leaveGame;
   $('exit').onclick=()=>window.webkit.messageHandlers.leaveGame.postMessage('close');
