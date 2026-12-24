@@ -126,7 +126,7 @@ function motionInput(tell){
   const bridge=window.webkit?.messageHandlers?.motion;
   const $=id=>document.getElementById(id);
   const capable=!!bridge||matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
-  let enabled=capable,active=false,base=null,current=null,target=null,timer=0,serial=0;
+  let enabled=capable,active=false,base=null,current=null,target=null,timer=0,serial=0,source=null,orientationUntil=0;
   function show(){
     $('tilt').hidden=!capable;
     $('tilt').setAttribute('aria-pressed',String(enabled));
@@ -145,7 +145,7 @@ function motionInput(tell){
     current={x:Math.asin(Math.max(-1,Math.min(1,x))),y:Math.atan2(-y,-gz)};
     if(!base){
       clearTimeout(timer);base=current;
-      $('zero').hidden=false;tell('Tilt to steer  ·  Tap the target to recenter',2);
+      $('zero').hidden=false;tell('Tilt to steer. Tap the target to recenter.',2);
     }
     function control(a){
       const angle=Math.atan2(Math.sin(a),Math.cos(a));
@@ -157,15 +157,30 @@ function motionInput(tell){
     target={x:control(current.x-base.x),y:control(current.y-base.y)};
   }
   function sensor(e){
-    if(e.beta==null||e.gamma==null)return;
+    if(!active||source==='motion'||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+    source='orientation';
     const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
     sample(Math.sin(g)*Math.cos(b),-Math.sin(b),-Math.cos(g)*Math.cos(b));
+  }
+  // Some browsers expose gravity readings but never deliver usable Euler angles.
+  // Keep one source for the entire run so calibration cannot jump between sensors.
+  function motion(e){
+    if(!active||source==='orientation'||(!source&&performance.now()<orientationUntil))return;
+    const a=e.accelerationIncludingGravity;
+    if(!a||![a.x,a.y,a.z].every(Number.isFinite))return;
+    const n=Math.hypot(a.x,a.y,a.z);
+    if(n<1)return;
+    source='motion';
+    // Web acceleration contains proper acceleration (screen-up z is positive).
+    // The gravity bridge and orientation path use the opposite convention.
+    sample(-a.x/n,-a.y/n,-a.z/n);
   }
   function stop(){
     serial++;clearTimeout(timer);
     window.removeEventListener('deviceorientation',sensor);
+    window.removeEventListener('devicemotion',motion);
     if(bridge&&active)bridge.postMessage('stop');
-    current=base=target=null;active=false;$('zero').hidden=true;
+    current=base=target=source=null;active=false;$('zero').hidden=true;
   }
   function unavailable(){
     if(!active)return;
@@ -178,15 +193,22 @@ function motionInput(tell){
     try{
       if(bridge)bridge.postMessage('start');
       else{
-        if(!window.DeviceOrientationEvent){unavailable();return}
-        if(typeof DeviceOrientationEvent.requestPermission==='function'){
-          const permission=await DeviceOrientationEvent.requestPermission();
+        const orientation=window.DeviceOrientationEvent,movement=window.DeviceMotionEvent;
+        if(!orientation&&!movement){unavailable();return}
+        // On iOS the permission call must be made during the Start tap.
+        // WebKit shares motion/orientation permission. Request it once using
+        // the available API, then listen to both available event types.
+        const permissionAPI=[orientation,movement].find(api=>typeof api?.requestPermission==='function');
+        if(permissionAPI){
+          const permission=await permissionAPI.requestPermission();
           if(serial!==task)return;
           if(permission!=='granted'){unavailable();return}
         }
-        window.addEventListener('deviceorientation',sensor);
+        orientationUntil=orientation?performance.now()+250:0;
+        if(orientation)window.addEventListener('deviceorientation',sensor);
+        if(movement)window.addEventListener('devicemotion',motion);
       }
-      if(!base&&active)timer=setTimeout(()=>{if(!base)unavailable()},1800);
+      if(!base&&active)timer=setTimeout(()=>{if(!base)unavailable()},3500);
     }catch{if(serial===task)unavailable()}
   }
   if(bridge){window.gameGravity=sample;window.noMotion=unavailable}

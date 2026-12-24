@@ -11,6 +11,7 @@ try{
  mobile.on('pageerror',err=>console.log(err));
  await mobile.addInitScript(()=>{
    window.DeviceOrientationEvent=class extends Event{static async requestPermission(){return 'granted'}};
+   window.DeviceMotionEvent=class extends Event{static async requestPermission(){return 'granted'}};
    // The ship rotates about the active point on the flight canvas.
    const rotate=CanvasRenderingContext2D.prototype.rotate;
    CanvasRenderingContext2D.prototype.rotate=function(...args){
@@ -65,7 +66,20 @@ try{
  await mobile.tap('#zero');await pos();const [,a]=await pos();const [,b]=await pos();
  assert.ok(Math.abs(b[0]-a[0])<.012);
  await emit(20,-20);const [,c]=await pos();assert.ok(c[0]<b[0]&&c[1]<b[1]);
- await mobile.tap('#pauseBtn');await mobile.tap('#homeBtn');console.log(e,'tilt PASS');await mobile.close();
+ await mobile.tap('#pauseBtn');await mobile.tap('#homeBtn');
+ // Chrome on iPhone can expose a motion stream without usable orientation.
+ await mobile.tap('#start');
+ await mobile.waitForTimeout(350);
+ const emitMotion=(beta,gamma)=>mobile.evaluate(([beta,gamma])=>{
+   const b=beta*Math.PI/180,g=gamma*Math.PI/180;
+   dispatchEvent(Object.assign(new Event('devicemotion'),{accelerationIncludingGravity:{
+     x:-9.8*Math.sin(g)*Math.cos(b),y:9.8*Math.sin(b),z:9.8*Math.cos(g)*Math.cos(b)}}));
+ },[beta,gamma]);
+ await emitMotion(30,0);const [,startMotion]=await pos();
+ await emitMotion(42,22);const [,endMotion]=await pos();
+ assert.ok(endMotion[0]-startMotion[0]>.05&&endMotion[1]-startMotion[1]>.015);
+ await mobile.tap('#pauseBtn');await mobile.tap('#homeBtn');
+ console.log(e,'orientation and motion fallback PASS');await mobile.close();
  const p=await browser.newPage({viewport:{width:1280,height:800}});
  await p.goto(game);
  const result=await p.evaluate(()=>{
