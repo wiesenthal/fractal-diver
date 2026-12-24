@@ -273,9 +273,12 @@
   async function start(resuming=false){
     if(starting||watching)return;
     starting=true;
-    resetControls();fast=false;display.reset();armAudio();
+    resetControls();fast=false;
     const s=state;
-    await tilt.start();
+    // Start the permission request directly within the original tap.
+    const motionReady=tilt.start();
+    display.reset();armAudio();
+    await motionReady;
     starting=false;
     if(s!==state||document.hidden){tilt.stop();audioSession(false);return}
     if(!resuming){
