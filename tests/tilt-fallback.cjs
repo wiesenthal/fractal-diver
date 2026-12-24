@@ -35,11 +35,16 @@ function fixture({orientation=true,movement=true,permission='granted'}={}){
   await b.tilt.start();b.orientation(0,0);b.orientation(0,-20);
   assert.ok(b.tilt.value().x<0);
   a.tilt.stop();b.tilt.stop();
+  const frozen=fixture();
+  await frozen.tilt.start();frozen.orientation(0,0);frozen.advance(1500);
+  frozen.orientation(0,0);frozen.motion(0,20);frozen.motion(0,40);
+  assert.ok(frozen.tilt.value().x>0);frozen.tilt.stop();
   const c=fixture({orientation:false});
   await c.tilt.start();c.motion(0,0);c.motion(0,-20);
   assert.ok(c.tilt.value().x<0);c.tilt.stop();
   const d=fixture({permission:'denied'});
   await d.tilt.start();assert.equal(d.tilt.value(),null);assert.equal(d.handlers.size,0);
-  assert.equal(d.element('tilt').attrs['aria-pressed'],'false');
+  assert.equal(d.element('tilt').attrs['aria-pressed'],'true');
+  await d.tilt.start();assert.equal(d.requests(),2);
   console.log('PASS: orientation, motion-only, missing orientation, calibration, recenter, restart and denied permission');
 })().catch(e=>{console.error(e);process.exitCode=1});
