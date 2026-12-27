@@ -77,7 +77,8 @@
   let state='home',mouseHeld=false,hand=null,clock=0;
   let inputX=0,inputY=0,tiltX=0,tiltY=0,moveX=0,moveY=0;
   let cam,ax=0,ay=0,angle=0,pitch=0,flat=0,probeTime=0,density=1,fpsClock=0,fpsFrames=0;
-  let inside=true,locked=false,clearHull=false;
+  let inside=true,locked=false,clearHull=false,unranked=false;
+  const easyMessage="Too easy. Score doesn't count towards the leaderboard but you can still go there.";
   let history=[],videoTick=-1,watching=false,recording=false,playTime=0,playIndex=0,reverse=0;
   let noticeEnd=0,starting=false,cause='';
   const position=()=>({x:w*(.5+ax),y:h*(.5+ay),angle,pitch});
@@ -95,7 +96,7 @@
     $('diveMode').setAttribute('aria-pressed',!drop);
     $('dropMode').setAttribute('aria-pressed',drop);
     const [first,second]=drop
-      ?['Cross the edge freely at '+dropSpeed+'× speed.','Avoid solid color and the red zone.']
+      ?['Cross the edge freely at '+dropSpeed+'× speed.','Avoid solid color. The gray zone is unranked.']
       :['Pick a side before the shield drops.','Stay there and keep the edge in sight.'];
     $('rules').replaceChildren(first,document.createElement('br'),second);
     surface.setAttribute('aria-label',first+' '+second);
@@ -197,9 +198,10 @@
       const pause=s==='paused';
       $('status').textContent=pause?(drop?'Fractal Diver · Drop':'Fractal Diver'):cause;
       $('rankRun').hidden=pause;
+      if(!pause&&unranked)$('rankRun').querySelector('span').textContent='Leaderboard';
       $('resultTitle').textContent=pause?'Paused':'Crashed';
       $('finalDepth').textContent=scoreText(points);
-      $('message').textContent=elapsed.toFixed(1)+' s  ·  '+(!pause&&high?'New best!':'Best '+scoreText(record));
+      $('message').textContent=elapsed.toFixed(1)+' s  ·  '+(unranked?'Unranked':!pause&&high?'New best!':'Best '+scoreText(record));
       $('next').querySelector('span').textContent=pause?'Resume':drop?'Drop again':'Dive again';
       $('next').querySelector('use').setAttribute('href',pause?'#play':'#again');
       $('announce').textContent=(pause?'Paused':cause)+' at '+scoreText(points)+'. '+$('message').textContent;
@@ -239,6 +241,21 @@
     if($(id).textContent!==value)$(id).textContent=value;
   }
   const stripe=$('needle');
+  function inNeedle(point,box){
+    return !!box&&point.x>=box.left&&point.x<=box.right&&point.y>=box.top&&point.y<=box.bottom;
+  }
+  function crossesNeedle(a,b,box){
+    if(!box)return false;
+    let lo=0,hi=1;
+    for(const [start,end,min,max] of [[a.x,b.x,box.left,box.right],[a.y,b.y,box.top,box.bottom]]){
+      const d=end-start;
+      if(!d){if(start<min||start>max)return false;continue}
+      const t=(min-start)/d,u=(max-start)/d;
+      lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));
+      if(lo>hi)return false;
+    }
+    return true;
+  }
   function markNeedle(point){
     const box=Mandelbrot.needle(cam,w,h);
     if(!box){
@@ -250,12 +267,12 @@
     stripe.style.width=(right-left)+'px';
     stripe.style.height=(bottom-top)+'px';
     if(stripe.hidden)stripe.hidden=false;
-    return point.x>=left&&point.x<=right&&point.y>=top&&point.y<=bottom;
+    return inNeedle(point,box);
   }
   function zone(warning,restricted){
     if(restricted){
-      setText('zone','Off limits · Move away');
-      if(body.dataset.side!=='edge')body.dataset.side='edge';
+      setText('zone',easyMessage);
+      if(body.dataset.side!=='easy')body.dataset.side='easy';
       return;
     }
     if(drop){
@@ -270,6 +287,7 @@
   }
   function score(){
     setText('depth',scoreText(points));
+    setText('measure',unranked?'Unranked zoom':'Zoom');
   }
   async function start(resuming=false){
     if(starting||watching||inVR)return;
@@ -283,7 +301,7 @@
     starting=false;
     if(s!==state||document.hidden){tilt.stop();audioSession(false);return}
     if(!resuming){
-      inside=!drop;locked=clearHull=false;
+      inside=!drop;locked=clearHull=unranked=false;
       boards.start();
       share.clean();$('feedback').textContent='';
       points=elapsed=diveTime=boost=0;velocity=approachSpeed;
@@ -321,8 +339,8 @@
   function crash(reason){
     if(!watching){
       cause=reason;
-      boards.finish(Math.floor(points),diveTime,inside);
-      high=Math.floor(points)>record;
+      boards.finish(Math.floor(points),diveTime,inside,!unranked);
+      high=!unranked&&Math.floor(points)>record;
       if(high){record=Math.floor(points);save(keyBest,record);$('best').textContent=scoreText(record)}
     }
     reverse=0;
@@ -383,7 +401,9 @@
     // Lock the center immediately. A wing already across the edge at
     // shield expiry gets a chance to clear before the full hull is armed.
     const here={x:prev.x+vx,y:prev.y+vy,angle,pitch};
-    const contact=!drop&&locked&&display.contact(cam,prev,here,inside,!clearHull);
+    const box=Mandelbrot.needle(cam,w,h),wasEasy=inNeedle(prev,box),enteringEasy=inNeedle(here,box);
+    const contact=!drop&&locked&&!wasEasy&&!enteringEasy&&display.contact(cam,prev,here,inside,!clearHull);
+    if(crossesNeedle(prev,contact||here,box))unranked=true;
     if(contact)({angle,pitch}=contact);
     if(movement.pointing){
       const dest=contact||here;
@@ -401,9 +421,12 @@
       }
       if(moveX||moveY)Mandelbrot.pan(cam,moveX/w,moveY/h);
     }
-    if(!drop&&(!locked||!clearHull)){
+    if(!drop&&(!locked||!clearHull||wasEasy||enteringEasy)){
       const ship=position();
-      if(!locked)inside=Mandelbrot.distanceAt(cam,w,h)(ship.x,ship.y)===0;
+      if(!locked||wasEasy||enteringEasy){
+        inside=Mandelbrot.distanceAt(cam,w,h)(ship.x,ship.y)===0;
+        if(locked)clearHull=!display.contact(cam,ship,ship,inside);
+      }
       else if(!contact)clearHull=!display.contact(cam,ship,ship,inside);
     }
     if(!contact){
@@ -518,18 +541,18 @@
     bg.view.draw(bg.x,bg.y,z);
   }
   function drawActive(s,check){
-    const test=check&&locked&&elapsed>=probeTime;
+    const ship=position();
+    const restricted=markNeedle(ship);
+    const test=check&&locked&&!restricted&&elapsed>=probeTime;
     if(test)probeTime=elapsed+.095;
     const varied=drawSet(cam,test,s==='paused'?1:density);
     const time=player.active?playTime:recording?history[playIndex].time:elapsed;
     if(sound&&(check||watching))music?.update(cam,w,h,inside,fast,time,ax,ay);
-    const ship=position();
-    const restricted=markNeedle(ship);
-    if(check&&locked&&restricted){crash('Needle off limits');return}
+    if(check&&restricted){unranked=true;flat=0;score()}
     if(!drop&&player.active&&!player.ship){display.clear();return}
     // Only the hull at the current zoom matters during the shield. Crossing
     // a boundary earlier in the frame should leave no lingering warning.
-    const warning=!drop&&!locked&&(restricted||!!display.contact(cam,ship,ship,inside));
+    const warning=!drop&&!locked&&!restricted&&!!display.contact(cam,ship,ship,inside);
     zone(warning,restricted);
     if(body.hasAttribute('data-aiming')){
       $('depthHud').classList.toggle('dim',ship.y<145&&ship.x<200);
@@ -540,7 +563,7 @@
       display.draw(ship,time,fast,lowMotion.matches||s==='paused'||player.paused,moveX,moveY,warning);
       if(!locked)display.shield(cam,Math.max(0,approachSeconds-time),approachSeconds,lowMotion.matches,ship);
     }
-    if(check&&locked&&varied!=null){
+    if(check&&locked&&!restricted&&varied!=null){
       if(varied)flat=0;
       else if(!flat)flat=elapsed;
       else if(elapsed-flat>.31)crash('Solid view');
