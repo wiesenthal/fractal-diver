@@ -44,6 +44,7 @@
     <span><span class="label">Leaderboard</span><span class="number">Best <span id="best">1×</span></span></span>
   </button>
   <nav id="toolbar" aria-label="Game controls">
+    <button class="round" id="vrReturn" aria-label="Enter VR" title="Enter VR" hidden><svg viewBox="0 0 32 24" class="ico" aria-hidden="true"><use href="#headset"/></svg></button>
     <button class="round" id="exit" hidden aria-label="Back to explorer"><svg class="ico"><use href="#close"/></svg></button>
     <button class="round" id="zero" hidden aria-label="Recenter tilt"><svg class="ico"><use href="#aim"/></svg></button>
     <button id="chooseRide" aria-haspopup="dialog" aria-controls="rides" title="Choose a vehicle">
@@ -56,6 +57,11 @@
     <button class="round" id="pauseBtn" title="Pause (Esc)" aria-label="Pause"><svg class="ico"><use href="#pause"/></svg></button>
     <span id="mouseHelp"><kbd>Esc</kbd> Pause</span>
   </nav>
+  <div id="vrEntry" hidden>
+    <button id="enterVR" class="primary"><svg class="ico" viewBox="0 0 32 24" aria-hidden="true"><path id="headset" d="M5 4h22c2 0 3 1.4 3 3.5V17a3 3 0 0 1-3 3h-5c-3 0-3-4-6-4s-3 4-6 4H5a3 3 0 0 1-3-3V7.5C2 5.4 3 4 5 4Z M7 10h4m10 0h4"/></svg><span>Enter VR</span></button>
+    <button id="vrFlat">Play in 2D</button>
+    <p id="vrError" role="alert"></p>
+  </div>
   <section id="home" aria-label="Start game">
     <div class="intro">
       <h1 aria-label="Fractal Diver">
@@ -196,6 +202,7 @@
 <script src="music.js"></script>
 <script src="replay.js"></script>
 <script src="explore.js"></script>
+<script src="vr.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

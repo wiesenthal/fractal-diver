@@ -17,13 +17,13 @@ function diveCursor(canvas,initial='bug'){
   function prepare(){
     if(nextPitch<=74){pose(nextPitch,false);nextPitch+=2}
   }
-  function change(width,height,dpr){
+  function change(width,height,dpr,textureSide=0){
     w=width;h=height;
     const short=Math.min(w,h);
     // At very small widths the launch position has little clearance.
     const scale=mobile?Math.min(1.02,short/365):.85;
     r=scale*Math.min(18,Math.max(11.5,short*.0205));
-    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    canvas.width=textureSide||Math.round(w*dpr);canvas.height=textureSide||Math.round(h*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.imageSmoothingQuality='high';
     reset();

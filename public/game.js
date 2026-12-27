@@ -72,7 +72,7 @@
   const approachSpeed=.14,approachSeconds=2,rampSeconds=.6;
   const impactHold=.09,pullbackSeconds=1.5,zoomOutEnd=impactHold+pullbackSeconds;
   const rewindEnd=zoomOutEnd+.22,videoEnd=zoomOutEnd+1.11;
-  let w,h,u,dpr,mandel,started=false,dirty=true,last=0,raf=0;
+  let w,h,u,dpr,mandel,started=false,dirty=true,last=0,raf=0,inVR=false;
   let elapsed=0,velocity=0,boost=0,fast=false,high=false,points=0;
   let state='home',mouseHeld=false,hand=null,clock=0;
   let inputX=0,inputY=0,tiltX=0,tiltY=0,moveX=0,moveY=0;
@@ -133,6 +133,7 @@
     if(exploreAudio){music?.play(false);audioSession(false);exploreAudio=false}
   }
   function wakeExplorer(){
+    if(inVR)return;
     if(sound&&!exploreAudio){
       armAudio();
       if(music){music.play(true);exploreAudio=true}
@@ -271,7 +272,7 @@
     setText('depth',scoreText(points));
   }
   async function start(resuming=false){
-    if(starting||watching)return;
+    if(starting||watching||inVR)return;
     starting=true;
     resetControls();fast=false;
     const s=state;
@@ -297,6 +298,7 @@
     $('announce').textContent=resuming?'Resumed':$('rules').innerText;
   }
   function pause(){
+    if(inVR)return;
     if(state==='explore'){
       explorer.cancel();quietExplorer();schedule();return;
     }
@@ -569,7 +571,7 @@
     share.makeCard($('set'),info);load(lastFrame);
   }
   function schedule(){
-    if(started&&!raf&&!document.hidden)raf=requestAnimationFrame(frame);
+    if(started&&!inVR&&!raf&&!document.hidden)raf=requestAnimationFrame(frame);
   }
   function frame(now){
     raf=0;
@@ -657,7 +659,7 @@
   for(const btn of document.querySelectorAll('button'))btn.addEventListener('click',e=>{if(e.detail)btn.blur()});
   const steering=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
   window.addEventListener('keydown',e=>{
-    if(modalOpen()||e.metaKey||e.altKey||e.ctrlKey)return;
+    if(inVR||modalOpen()||e.metaKey||e.altKey||e.ctrlKey)return;
     const k=e.code;
     if(state==='explore'){
       if(k==='Escape'&&!explorer.zen){if(!e.repeat)leaveExplorer()}
@@ -739,4 +741,25 @@
   body.dataset.state='home';
   syncLocation();
   started=true;last=performance.now();frame(last);
+  if(!mandel.software&&typeof installVR==='function')installVR({
+    ready:()=>!inVR&&!starting&&!modalOpen()&&(state==='home'||state==='explore'),
+    enter(){
+      inVR=true;
+      cancelAnimationFrame(raf);raf=0;
+      releaseView();quietExplorer();armAudio();
+      return {ride,drop,sound,music,explore:state==='explore'?{...explorer.camera}:null,
+        setSound(enabled){
+          sound=enabled;
+          if(sound)armAudio();else audioSession(false);
+          save(keyAudio,+sound);soundIcon();
+          return {sound,music};
+        }};
+    },
+    leave(){
+      music?.play(false);audioSession(false);
+      inVR=false;last=performance.now();dirty=true;
+      if(explorer?.automatic&&!document.hidden)wakeExplorer();
+      schedule();
+    }
+  });
 })();

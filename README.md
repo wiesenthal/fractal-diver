@@ -16,6 +16,17 @@ Fly along the Mandelbrot set and see how far you can zoom before the screen turn
 
 Press Space to start or pause Auto, or to stop a manual zoom. Press Z to toggle Zen. Pan with WASD or the arrow keys, zoom with + and −, reset with R and return to the menu with Esc when controls are visible.
 
+## Play in VR
+
+Open [Fractal Diver](https://fractaldiver.com/) in a headset browser with WebGL 2 and immersive WebXR support. Select **Enter VR** in the middle of the page and allow VR if prompted. **Play in 2D** brings back the regular start screen. The headset icon in the toolbar lets you enter VR later.
+
+Point at a menu button and pinch or pull the trigger to select it. Do the same during play to pause. Choose **Exit VR** to return to the page.
+
+- **Dive** and **Drop** fill a 180° dome. Choose Hand or Head and adjust the speed before starting. In Dive, your hand or controller steers the ship while your head sets the zoom center. In Head mode, looking steers both. In Drop, point or look where you want to zoom.
+- **Explore** wraps all the way around you. Switch between automatic zoom, looking where you want to zoom, and zooming out. You can turn depth on or off. With controllers, use the left stick to pan and the right stick to zoom.
+
+VR runs start at 50% speed with a four-second countdown. Hold a pinch or trigger after the countdown to boost. VR scores stay in the headset session. The leaderboards and replays below apply to 2D runs.
+
 ## How to play
 
 Start with Bug or use the vehicle button beside the speaker to choose Spaceship, Dragon, Rocket, Submarine, Plane or [Pirate Ship](https://fractaldiver.com/?icon=boat). Each has its own 3D hull, trail and fractal colors. The nose pitches into the screen as you speed up. The browser remembers your choice and the Explore link carries your palette over.
@@ -96,6 +107,8 @@ npx playwright install chromium webkit
 ```
 
 With the local server running on port 8000, run `npm run test:browser` for Chromium and WebKit gameplay, replay controls, vehicle selection, Explore gestures and isolated leaderboard checks. You can also run individual scripts in [tests/](tests/), such as `node tests/splash.cjs` or `node tests/controls.cjs`.
+
+The browser suite includes `node tests/vr.cjs`. It simulates a WebXR session in Chromium with two eye views and exercises the real WebGL 2 renderer. Set `VR_CAPTURE` to an existing directory to save entry and eye images. Check performance, comfort and physical tracking on a headset. The entry flow follows [WebXR application setup](https://www.w3.org/TR/webxr/#application-flow) and [Meta’s WebXR guidance](https://developers.meta.com/vr/documentation/web/webxr-overview/).
 
 For gameplay changes, include the browser, input method and steps to reproduce the behavior in your pull request. For rendering changes, include a screenshot and the viewport size.
 

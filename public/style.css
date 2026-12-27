@@ -534,3 +534,48 @@ body:not([data-vehicle=spaceship]) #shade:before{background-color:color-mix(in s
   #chooseRide canvas{height:29px;width:29px}
   #rideList button{min-height:48px}
 }
+
+/* The headset browser still shows a flat page until the user selects Enter VR. */
+body:not([data-state=home],[data-state=explore]) :is(#vrEntry,#vrReturn),
+body[data-zen] :is(#vrEntry,#vrReturn),
+body[data-vr-entry]:is([data-state=home],[data-state=explore]) :is(.launch,.guide,.exploreDock,#zenView,#full){display:none}
+body[data-vr-entry]:is([data-state=home],[data-state=explore]) #shade{opacity:1}
+body[data-vr-entry]:is([data-state=home],[data-state=explore]) #shade:before{background:rgba(0,9,21,.44);opacity:1}
+[data-vr-entry] #home .intro{display:contents}
+[data-vr-entry] #home .intro h1{
+  position:absolute;inset:auto auto calc(50% + clamp(60px,11vh,130px)) 50%;
+  width:min(73vw,55vh,560px);margin:0;transform:translateX(-50%);pointer-events:none
+}
+#vrEntry{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(82vw,clamp(294px,31vw,430px));z-index:2;text-align:center
+}
+#vrEntry #enterVR{
+  width:100%;min-height:clamp(72px,11vh,108px);border-radius:22px;gap:16px;
+  font-size:clamp(1.6rem,2.5vw,2.3rem);box-shadow:none;letter-spacing:-.035em
+}
+#enterVR .ico{width:1.35em;height:1.1em;stroke-width:2}
+#vrReturn .ico{width:25px;height:20px}
+#vrFlat{
+  position:absolute;top:calc(100% + 16px);left:50%;transform:translateX(-50%);
+  min-height:48px;width:max-content;padding:0 24px;border-radius:26px;
+  font-size:1.05rem;font-weight:600;background:#05152ce6;color:#fff
+}
+#vrFlat:hover{background:#183653}
+#vrError{
+  position:absolute;top:calc(100% + 74px);left:50%;transform:translateX(-50%);
+  width:min(85vw,440px);margin:0;color:#fff;background:#041023f2;
+  padding:10px 14px;border-radius:12px;font-size:1rem;line-height:1.35
+}
+#vrError:empty{display:none}
+@media(max-height:560px){
+  [data-vr-entry] #home .intro h1{width:min(56vw,40vh);bottom:calc(50% + 54px)}
+  [data-vr-entry][data-state=home] #bestHud{display:none}
+  #vrFlat{top:calc(100% + 8px)}
+  #vrError{top:calc(100% + 60px)}
+  [data-vr-entry]:has(#vrError:not(:empty)) .homeLinks{display:none}
+}
+@media(max-height:390px){
+  [data-vr-entry] #home .intro h1{width:31vh}
+  [data-vr-entry] .homeLinks{display:none}
+}

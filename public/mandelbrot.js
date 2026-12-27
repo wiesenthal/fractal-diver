@@ -236,8 +236,8 @@ const Mandelbrot=(()=>{
       result=vec4(1.);
     }`;
   const rgb=c=>[c>>16,c>>8&255,c&255];
-  function gpu(canvas){
-    const gl=canvas.getContext('webgl2',{alpha:true,depth:false,antialias:false,powerPreference:'high-performance'});
+  function gpu(canvas,xrContext){
+    const gl=xrContext||canvas.getContext('webgl2',{alpha:true,depth:false,antialias:false,powerPreference:'high-performance'});
     if(!gl)throw Error('No WebGL2');
     const palettes=[];
     function setPalette(colors){
@@ -269,10 +269,10 @@ const Mandelbrot=(()=>{
     }
     const image=tex(),orbit=tex();
     gl.texStorage2D(T,1,gl.RG32F,1024,4);
-    let query=null,serial=0,tag=0,imageW=0,imageH=0;
+    let query=null,serial=0,tag=0,imageW=0,imageH=0,uploadedView=null;
     function reset(){serial++}
     function draw(c,w,h,test){
-      if(canvas.width!==w||canvas.height!==h){
+      if(!xrContext&&(canvas.width!==w||canvas.height!==h)){
         canvas.width=w;canvas.height=h;
       }
       gl.useProgram(paint);gl.viewport(0,0,w,h);gl.bindTexture(T,orbit);
@@ -282,7 +282,10 @@ const Mandelbrot=(()=>{
       gl.uniform1i(loc.ex,-E);
       gl.uniform1i(loc.budget,bound(c.z));
       if(E<7)gl.uniform1i(loc.first,0);
-      else{
+      else if(!xrContext||uploadedView!==c){
+        // An XR field can take several strips. Its camera snapshot is
+        // immutable and the orbit texture is reused for the whole job.
+        if(xrContext)uploadedView=c;
         const ref=reference(c);
         gl.texSubImage2D(T,0,0,0,1024,4,gl.RG,gl.FLOAT,ref.terms);
         gl.uniform1i(loc.first,ref.first);gl.uniform1i(loc.last,ref.last);
@@ -295,12 +298,20 @@ const Mandelbrot=(()=>{
         gl.deleteQuery(query);query=null;
       }
       if(!query&&test){
-        gl.bindTexture(T,image);
-        if(imageW!==w||imageH!==h){
-          gl.texImage2D(T,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-          imageW=w;imageH=h;
+        if(xrContext){
+          // Query the completed texture directly. The previous field
+          // provides a separate target with all color writes disabled.
+          gl.disable(gl.SCISSOR_TEST);
+          gl.bindFramebuffer(gl.FRAMEBUFFER,test.target);
+          gl.bindTexture(T,test.source);
+        }else{
+          gl.bindTexture(T,image);
+          if(imageW!==w||imageH!==h){
+            gl.texImage2D(T,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+            imageW=w;imageH=h;
+          }
+          gl.copyTexSubImage2D(T,0,0,0,0,0,w,h);
         }
-        gl.copyTexSubImage2D(T,0,0,0,0,0,w,h);
         gl.useProgram(compare);gl.colorMask(false,false,false,false);
         gl.viewport(0,0,Math.ceil(w/4),Math.ceil(h/4));
         query=gl.createQuery();tag=serial;
@@ -309,6 +320,9 @@ const Mandelbrot=(()=>{
       }
       return answer;
     }
+    // XR draws into its own shared field before projecting the two eyes.
+    // It never uses the page's drawing buffer or home-screen shaders.
+    if(xrContext)return {draw,reset,program,setPalette};
     const splash=splashGPU(gl,program,orbit,coloring);
     return {draw,reset,software:false,splash,setPalette};
   }
@@ -380,5 +394,6 @@ const Mandelbrot=(()=>{
     });
     return pick;
   }
-  return {camera,advance,pan,pullback,create,highlight,distanceAt,needle,reference,zoomText};
+  return {camera,advance,pan,pullback,create,highlight,distanceAt,needle,reference,zoomText,
+    xrField:gl=>gpu(gl.canvas,gl)};
 })();

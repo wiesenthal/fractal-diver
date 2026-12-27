@@ -66,6 +66,19 @@ function autoDive(camera,home){
   };
 }
 
+// Shared launch points for flat and immersive exploration.
+const exploreViews=[
+  [-0x96b3fdbfef8e9ccaf9121d593f4d3966n,0x7e340bd6836160a77f4cb04d6211eab1n,24],
+  [-1.768,0,6.4],
+  [-.101096363845622,.956286510809142,10],
+  [-.743643887037151,.13182590420533,16],
+  [-.745,.113,8.5]
+];
+function explorePlace([x,y,z]){
+  const fixed=v=>typeof v==='bigint'?v:BigInt(Math.round(v*2**52))<<76n;
+  return {x:fixed(x),y:fixed(y),z};
+}
+
 // Only attach free navigation while Explore owns the canvas. The scored
 // flight keeps its own pointer lock, steering, timers and replay history.
 function fractalExplorer(surface,w,h,wake){
@@ -142,28 +155,19 @@ function fractalExplorer(surface,w,h,wake){
   }
   // The first view is the spiral from the start screen. The other stops
   // include a satellite set, filaments and the curls of Seahorse Valley.
-  const views=[
-    [-0x96b3fdbfef8e9ccaf9121d593f4d3966n,0x7e340bd6836160a77f4cb04d6211eab1n,24],
-    [-1.768,0,6.4],
-    [-.101096363845622,.956286510809142,10],
-    [-.743643887037151,.13182590420533,16],
-    [-.745,.113,8.5]
-  ];
   let next=0;
-  const fixed=v=>typeof v==='bigint'?v:BigInt(Math.round(v*2**52))<<76n;
   function view(location){
     cancel();
     Object.assign(camera,overview());
     if(location){
-      const [x,y,z]=location;
-      camera.x=fixed(x);camera.y=fixed(y);camera.z=z;
+      Object.assign(camera,explorePlace(location));
       if(auto)auto=autoDive(camera,overview());
     }else setAuto(false);
     wake();
   }
   on($('autoView'),'click',toggleAuto);
   on($('zenView'),'click',()=>setZen(true));
-  on($('newView'),'click',()=>view(views[next++%views.length]));
+  on($('newView'),'click',()=>view(exploreViews[next++%exploreViews.length]));
   on($('resetView'),'click',()=>view());
   on($('zoomIn'),'click',()=>nudge(1));
   on($('zoomOut'),'click',()=>nudge(-1));
