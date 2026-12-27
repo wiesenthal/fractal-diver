@@ -93,7 +93,7 @@ const Mandelbrot=(()=>{
   }
   // Escape-distance estimate in CSS pixels. Work relative to the camera's
   // fixed-point orbit at depth so nearby points stay distinct beyond 2^53.
-  // Keep the flat real-axis filament west of the main bulbs off limits.
+  // Mark the flat real-axis filament west of the main bulbs as unranked.
   // Project its bounds once for both the warning stripe and the aim test.
   function needle(c,width,height){
     const x=scaled(c.x,c.bits),y=scaled(c.y,c.bits);

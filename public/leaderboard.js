@@ -43,8 +43,14 @@ function leaderboards(read,save,scoreText,isDrop){
     if(qualifies)platform.className='topTen';
     ranking.replaceChildren(label,world,'·',platform);
   }
-  async function finish(score,time,inside){
-    Object.assign(run,{score,time,inside});
+  async function finish(score,time,inside,eligible=true){
+    Object.assign(run,{score,time,inside,eligible});
+    if(!eligible){
+      rankButton.querySelector('span').textContent='Leaderboard';
+      rankButton.classList.remove('topTen');
+      ranking.textContent='Not eligible for the leaderboard';
+      return;
+    }
     const attempt=run;
     rankButton.querySelector('span').textContent='Post score';
     rankButton.classList.remove('topTen');
@@ -73,7 +79,7 @@ function leaderboards(read,save,scoreText,isDrop){
     });
   }
   function canPost(){
-    return document.body.dataset.state==='over'&&current===own&&run?.score>0&&!run.done;
+    return document.body.dataset.state==='over'&&current===own&&run?.eligible&&run.score>0&&!run.done;
   }
   function showEntry(){
     const post=canPost(),saved=savedName&&name.value===savedName;

@@ -31,39 +31,53 @@ async function checkSwipes(p){
   assert.deepEqual(shifts,{drop:[40,-30],dive:[-40,30]});
 }
 
-async function checkNeedle(p){
-  const results=await p.evaluate(async()=>{
-    const $=id=>document.getElementById(id);
-    const state=()=>document.body.dataset.state;
-    const turn=code=>{
-      dispatchEvent(new KeyboardEvent('keydown',{code}));
-      step(3);
-      dispatchEvent(new KeyboardEvent('keyup',{code}));
-    };
-    const runs=[];
-    for(const mode of ['dive','drop']){
+async function checkNeedle(p,platform,cpu,requests){
+  const $=id=>p.locator('#'+id);
+  for(const mode of ['dive','drop']){
+    const start=await p.evaluate(async mode=>{
+      const $=id=>document.getElementById(id);
       $(mode+'Mode').click();$('start').click();
-      await new Promise(r=>setTimeout(r,10));
-      step();
-      // Three left steps at launch point at the middle of the real-axis needle.
+      await new Promise(r=>setTimeout(r,10));step();
+      const turn=code=>{
+        dispatchEvent(new KeyboardEvent('keydown',{code}));step(3);
+        dispatchEvent(new KeyboardEvent('keyup',{code}));
+      };
       turn('ArrowLeft');
       const box=$('needle').getBoundingClientRect();
       const marked=box.left<innerWidth/2&&box.right>innerWidth/2&&box.top<innerHeight/2&&box.bottom>innerHeight/2;
-      const warning=$('zone').textContent;
-      turn('ArrowRight');
-      const cleared=state()==='play'&&!$('zone').textContent.includes('Off limits');
-      turn('ArrowLeft');step(29);
-      const before=state();step(2);
-      const after=state();
-      step(30);
-      const pullingBack=state();step(8);
-      runs.push({mode,marked,warning,cleared,before,after,pullingBack,end:state(),cause:$('status').textContent});
-      $('homeBtn').click();step();
-    }
-    return runs;
-  });
-  for(const run of results)assert.deepEqual(run,{mode:run.mode,marked:true,warning:'Off limits · Move away',
-    cleared:true,before:'play',after:'rewind',pullingBack:'rewind',end:'over',cause:'Needle off limits'});
+      return {marked,warning:$('zone').textContent,best:$('best').textContent};
+    },mode);
+    assert.equal(start.marked,true);
+    assert.equal(start.warning,"Too easy. Score doesn't count towards the leaderboard but you can still go there.");
+    assert.equal(await $('measure').textContent(),'Unranked zoom');
+    if(!cpu&&mode==='dive'){await p.evaluate(()=>step(50));await p.screenshot({path:'/tmp/fractal-needle-'+platform+'.png'});}
+    const result=await p.evaluate(async()=>{
+      const $=id=>document.getElementById(id),state=()=>document.body.dataset.state;
+      const advance=Mandelbrot.advance;let camera;
+      Mandelbrot.advance=(c,...args)=>{camera=c;return advance(c,...args)};
+      step(65);const survived=state(),inside=$('zone').textContent;
+      // Use an exact camera fixture to leave the needle at depth, where a
+      // normal arrow key would take a long time to traverse the gray band.
+      camera.x=5n*(1n<<BigInt(camera.bits));camera.y=0n;camera.z=8;
+      Mandelbrot.advance=advance;
+      step(2);
+      for(let i=0;i<120&&state()==='play';i++){step(3);await new Promise(r=>setTimeout(r,8))}
+      for(let i=0;i<30&&state()==='rewind';i++)step(3);
+      return {survived,inside,end:state(),label:$('measure').textContent};
+    });
+    assert.equal(result.survived,'play');
+    assert.match(result.inside,/Too easy/);
+    assert.equal(result.end,'over');
+    assert.equal(result.label,'Unranked zoom');
+    assert.equal(await $('best').textContent(),start.best);
+    assert.match(await $('ranking').textContent(),/Not eligible/);
+    assert.equal(await $('rankRun').textContent(),'Leaderboard');
+    const posts=requests.filter(x=>x[2]==='POST').length;
+    await $('rankRun').click();await $('pilot').fill('Unranked '+mode);await $('submitScore').click();
+    assert.equal(await $('submitScore').textContent(),'Saved');
+    assert.equal(requests.filter(x=>x[2]==='POST').length,posts);
+    await $('closeBoard').click();await $('homeBtn').click();
+  }
 }
 
 async function check(browser,mobile,cpu=false){
@@ -166,7 +180,7 @@ async function check(browser,mobile,cpu=false){
     assert.equal(await p.textContent('#best'),'4×');
     await click('dropMode');await p.reload();
     assert.equal(await p.textContent('#best'),result.score);
-    await checkNeedle(p);
+    await checkNeedle(p,platform,cpu,requests);
     if(mobile)await checkSwipes(p);
     assert.deepEqual(errors,[]);
     console.log('PASS Drop',platform,cpu?'CPU':'GPU','edge crossings, 2× cruise, solid view, clear cursor, replay, icon link, separate records, needle and slower pullback in both modes');
