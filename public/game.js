@@ -401,8 +401,8 @@
     // Lock the center immediately. A wing already across the edge at
     // shield expiry gets a chance to clear before the full hull is armed.
     const here={x:prev.x+vx,y:prev.y+vy,angle,pitch};
-    const box=Mandelbrot.needle(cam,w,h),wasEasy=inNeedle(prev,box),enteringEasy=inNeedle(here,box);
-    const contact=!drop&&locked&&!wasEasy&&!enteringEasy&&display.contact(cam,prev,here,inside,!clearHull);
+    const box=Mandelbrot.needle(cam,w,h);
+    const contact=!drop&&locked&&display.contact(cam,prev,here,inside,!clearHull);
     if(crossesNeedle(prev,contact||here,box))unranked=true;
     if(contact)({angle,pitch}=contact);
     if(movement.pointing){
@@ -421,12 +421,9 @@
       }
       if(moveX||moveY)Mandelbrot.pan(cam,moveX/w,moveY/h);
     }
-    if(!drop&&(!locked||!clearHull||wasEasy||enteringEasy)){
+    if(!drop&&(!locked||!clearHull)){
       const ship=position();
-      if(!locked||wasEasy||enteringEasy){
-        inside=Mandelbrot.distanceAt(cam,w,h)(ship.x,ship.y)===0;
-        if(locked)clearHull=!display.contact(cam,ship,ship,inside);
-      }
+      if(!locked)inside=Mandelbrot.distanceAt(cam,w,h)(ship.x,ship.y)===0;
       else if(!contact)clearHull=!display.contact(cam,ship,ship,inside);
     }
     if(!contact){
@@ -543,16 +540,16 @@
   function drawActive(s,check){
     const ship=position();
     const restricted=markNeedle(ship);
-    const test=check&&locked&&!restricted&&elapsed>=probeTime;
+    const test=check&&locked&&elapsed>=probeTime;
     if(test)probeTime=elapsed+.095;
     const varied=drawSet(cam,test,s==='paused'?1:density);
     const time=player.active?playTime:recording?history[playIndex].time:elapsed;
     if(sound&&(check||watching))music?.update(cam,w,h,inside,fast,time,ax,ay);
-    if(check&&restricted){unranked=true;flat=0;score()}
+    if(check&&restricted){unranked=true;score()}
     if(!drop&&player.active&&!player.ship){display.clear();return}
     // Only the hull at the current zoom matters during the shield. Crossing
     // a boundary earlier in the frame should leave no lingering warning.
-    const warning=!drop&&!locked&&!restricted&&!!display.contact(cam,ship,ship,inside);
+    const warning=!drop&&!locked&&!!display.contact(cam,ship,ship,inside);
     zone(warning,restricted);
     if(body.hasAttribute('data-aiming')){
       $('depthHud').classList.toggle('dim',ship.y<145&&ship.x<200);
@@ -563,7 +560,7 @@
       display.draw(ship,time,fast,lowMotion.matches||s==='paused'||player.paused,moveX,moveY,warning);
       if(!locked)display.shield(cam,Math.max(0,approachSeconds-time),approachSeconds,lowMotion.matches,ship);
     }
-    if(check&&locked&&!restricted&&varied!=null){
+    if(check&&locked&&varied!=null){
       if(varied)flat=0;
       else if(!flat)flat=elapsed;
       else if(elapsed-flat>.31)crash('Solid view');
