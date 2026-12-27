@@ -15,9 +15,8 @@ button:active{transform:scale(.965)}
 #flight{z-index:-3;touch-action:none}
 #needle{
   position:absolute;left:0;top:0;pointer-events:none;z-index:-4;border-radius:2px;
-  background:#888b9066;
-  backdrop-filter:grayscale(1);-webkit-backdrop-filter:grayscale(1);
-  box-shadow:0 0 0 1px #e5e7eb99,0 0 18px 5px #c8ced54d,inset 0 0 12px #d5d8df55
+  background:transparent;
+  box-shadow:0 0 0 1px #c4c8d266,0 0 7px 2px #c8ced526
 }
 body:not([data-state=play],[data-state=replay]) #needle{display:none}
 [data-relative] #flight,[data-mode=dive][data-aiming] #flight{cursor:none}

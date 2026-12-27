@@ -31,11 +31,11 @@ VR runs start at 50% speed with a four-second countdown. Hold a pinch or trigger
 
 Start with Bug or use the vehicle button beside the speaker to choose Spaceship, Dragon, Rocket, Submarine, Plane or [Pirate Ship](https://fractaldiver.com/?icon=boat). Each has its own 3D hull, trail and fractal colors. The nose pitches into the screen as you speed up. The browser remembers your choice and the Explore link carries your palette over.
 
-In both scored modes, the gray aura marks the long, flat needle at the far left. You can fly through it, but entering makes the entire run unranked. Explore lets you visit the entire set.
+In both scored modes, the gray aura marks the long, flat needle at the far left. Entering makes the entire run unranked; normal collisions still apply. Explore lets you visit the entire set.
 
 ### Drop
 
-[Drop](https://fractaldiver.com/#drop) lets you straddle the boundary and cross it as often as you like. After the two-second opening, zoom and boost run at 2× the Dive rate at the same depth. Keep detail on screen. Entering the gray stripe makes your run unranked; a solid view outside the stripe ends the run. Your selection sets the colors, and the zoom target stays clear of vehicles and trails.
+[Drop](https://fractaldiver.com/#drop) lets you straddle the boundary and cross it as often as you like. After the two-second opening, zoom and boost run at 2× the Dive rate at the same depth. Keep detail on screen. Entering the gray stripe makes your run unranked; a solid view ends the run, even inside the stripe. Your selection sets the colors, and the zoom target stays clear of vehicles and trails.
 
 ### Dive
 

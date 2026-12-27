@@ -38,11 +38,12 @@ async function checkNeedle(p,platform,cpu,requests){
       const $=id=>document.getElementById(id);
       $(mode+'Mode').click();$('start').click();
       await new Promise(r=>setTimeout(r,10));step();
-      const turn=code=>{
-        dispatchEvent(new KeyboardEvent('keydown',{code}));step(3);
-        dispatchEvent(new KeyboardEvent('keyup',{code}));
-      };
-      turn('ArrowLeft');
+      const advance=Mandelbrot.advance;let camera;
+      Mandelbrot.advance=(c,...args)=>{camera=c;return advance(c,...args)};
+      step();
+      camera.x=-7n*(1n<<BigInt(camera.bits-2));camera.y=0n;camera.z=10;
+      Mandelbrot.advance=advance;
+      step();
       const box=$('needle').getBoundingClientRect();
       const marked=box.left<innerWidth/2&&box.right>innerWidth/2&&box.top<innerHeight/2&&box.bottom>innerHeight/2;
       return {marked,warning:$('zone').textContent,best:$('best').textContent};
@@ -50,24 +51,37 @@ async function checkNeedle(p,platform,cpu,requests){
     assert.equal(start.marked,true);
     assert.equal(start.warning,"Too easy. Score doesn't count towards the leaderboard but you can still go there.");
     assert.equal(await $('measure').textContent(),'Unranked zoom');
-    if(!cpu&&mode==='dive'){await p.evaluate(()=>step(50));await p.screenshot({path:'/tmp/fractal-needle-'+platform+'.png'});}
+    const appearance=await $('needle').evaluate(el=>{
+      const css=getComputedStyle(el);
+      return {fill:css.backgroundColor,filter:css.backdropFilter||css.webkitBackdropFilter||'none',shadow:css.boxShadow};
+    });
+    assert.equal(appearance.fill,'rgba(0, 0, 0, 0)');
+    assert.equal(appearance.filter,'none');
+    assert.notEqual(appearance.shadow,'none');
+    if(!cpu&&mode==='dive')await p.screenshot({path:'/tmp/fractal-needle-'+platform+'.png'});
     const result=await p.evaluate(async()=>{
       const $=id=>document.getElementById(id),state=()=>document.body.dataset.state;
       const advance=Mandelbrot.advance;let camera;
       Mandelbrot.advance=(c,...args)=>{camera=c;return advance(c,...args)};
-      step(65);const survived=state(),inside=$('zone').textContent;
-      // Use an exact camera fixture to leave the needle at depth, where a
-      // normal arrow key would take a long time to traverse the gray band.
-      camera.x=5n*(1n<<BigInt(camera.bits));camera.y=0n;camera.z=8;
+      step();
+      // The center of the period-three bulb is in the gray zone. At
+      // this zoom the band fills the viewport, but solid-view detection
+      // must remain active and the underlying colors must remain visible.
+      camera.x=-7n*(1n<<BigInt(camera.bits-2));camera.y=0n;camera.z=10;
       Mandelbrot.advance=advance;
       step(2);
+      const box=$('needle').getBoundingClientRect();
+      const fills=box.left<=0&&box.right>=innerWidth&&box.top<=0&&box.bottom>=innerHeight;
+      const before=state(),inside=$('zone').textContent;
       for(let i=0;i<120&&state()==='play';i++){step(3);await new Promise(r=>setTimeout(r,8))}
       for(let i=0;i<30&&state()==='rewind';i++)step(3);
-      return {survived,inside,end:state(),label:$('measure').textContent};
+      return {before,inside,fills,end:state(),reason:$('status').textContent,label:$('measure').textContent};
     });
-    assert.equal(result.survived,'play');
+    assert.equal(result.before,'play');
     assert.match(result.inside,/Too easy/);
+    assert.equal(result.fills,true);
     assert.equal(result.end,'over');
+    assert.equal(result.reason,'Solid view');
     assert.equal(result.label,'Unranked zoom');
     assert.equal(await $('best').textContent(),start.best);
     assert.match(await $('ranking').textContent(),/Not eligible/);
@@ -78,6 +92,28 @@ async function checkNeedle(p,platform,cpu,requests){
     assert.equal(requests.filter(x=>x[2]==='POST').length,posts);
     await $('closeBoard').click();await $('homeBtn').click();
   }
+  // Verify ordinary hull contact within the unranked zone after shielding.
+  const contact=await p.evaluate(async()=>{
+    const $=id=>document.getElementById(id),state=()=>document.body.dataset.state;
+    $('diveMode').click();$('start').click();
+    await new Promise(r=>setTimeout(r,10));
+    const advance=Mandelbrot.advance;let camera;
+    Mandelbrot.advance=(c,...args)=>{camera=c;return advance(c,...args)};
+    step();
+    camera.x=-7n*(1n<<BigInt(camera.bits-2));camera.y=0n;camera.z=8;
+    step(42);
+    const before=state();
+    camera.x=-201n*(1n<<BigInt(camera.bits))/100n;
+    Mandelbrot.advance=advance;
+    step();
+    for(let i=0;i<30&&state()==='rewind';i++)step(3);
+    return {before,end:state(),reason:$('status').textContent};
+  });
+  assert.equal(contact.before,'play');
+  assert.equal(contact.end,'over');
+  assert.equal(contact.reason,'Left the set');
+  await $('homeBtn').click();
+
 }
 
 async function check(browser,mobile,cpu=false){
